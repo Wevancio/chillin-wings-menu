@@ -16,6 +16,8 @@ const NAV = [
 
 const IG = 'https://www.instagram.com/chillinwingsnogales/'
 const FB = 'https://www.facebook.com/chillinwingsnogales'
+// Número de la página oficial de Facebook (Información de contacto).
+const TEL = 'tel:+526313145324'
 
 const money = (p: Item['price']) => `$${p}`
 
@@ -225,8 +227,8 @@ export default function App() {
               <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember shadow-lg shadow-ember/30 hover:bg-paper ${PRESS} ${FOCUS}`}>
                 Ver menú
               </a>
-              <a href={IG} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
-                Instagram
+              <a href={TEL} className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
+                Llamar
               </a>
             </div>
           </div>
@@ -387,7 +389,10 @@ export default function App() {
         <p className="-rotate-3 font-script text-6xl text-flame">Chillin</p>
         <p className="text-2xl font-black tracking-wide">WINGS</p>
         <p className="mx-auto mt-4 max-w-xs text-sm font-medium text-white/80">Llama a tu sucursal más cercana. Nogales, Sonora · desde 2010.</p>
-        <div className="mt-6 flex justify-center gap-3">
+        <a href={TEL} className={`mt-6 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-display text-lg font-extrabold tabular-nums text-ember hover:bg-paper ${PRESS} ${FOCUS}`}>
+          Llamar · 631 314 5324
+        </a>
+        <div className="mt-3 flex justify-center gap-3">
           <a href={IG} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full bg-ember px-6 text-sm font-extrabold uppercase hover:bg-flame ${PRESS} ${FOCUS}`}>Instagram</a>
           <a href={FB} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full bg-white/10 px-6 text-sm font-extrabold uppercase hover:bg-white/20 ${PRESS} ${FOCUS}`}>Facebook</a>
         </div>
