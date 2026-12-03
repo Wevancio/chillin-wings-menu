@@ -7,6 +7,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: '/chillin-wings-menu/', // GitHub Pages sirve el sitio en esta subruta
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      input: { main: 'index.html', v2: 'v2/index.html' },
+    },
+  },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
