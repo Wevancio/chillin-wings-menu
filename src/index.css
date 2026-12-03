@@ -14,6 +14,7 @@
     --color-paper: #f6f1ea;
     --font-script: 'Yellowtail', cursive;
     --font-display: 'Montserrat', sans-serif;
+    --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
     --animate-float: float 6s ease-in-out infinite;
     @keyframes float {
         0%, 100% { transform: translateY(0) rotate(3deg); }
@@ -22,6 +23,25 @@
 }
 
 html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+
+/* Entrada de la portada: una vez por visita, escalonada */
+@keyframes hero-in { from { opacity: 0; translate: 0 16px; } }
+.hero-in { animation: hero-in 600ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
+
+/* Aparición al entrar en pantalla; solo se oculta si el JS la activó */
+.js-reveal .reveal { opacity: 0; translate: 0 14px; transition: opacity 500ms var(--ease-snap), translate 500ms var(--ease-snap); transition-delay: calc(var(--i, 0) * 50ms); }
+.js-reveal .reveal.is-in { opacity: 1; translate: 0 0; }
+
+/* La barra de picante se "llena" al aparecer */
+.js-reveal .reveal .heat-bar { scale: 0 1; transform-origin: left; transition: scale 700ms var(--ease-snap) 150ms; }
+.js-reveal .reveal.is-in .heat-bar { scale: 1 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .hero-in { animation: none; }
+    .js-reveal .reveal { translate: none; transition: opacity 200ms ease; transition-delay: 0ms; }
+    .js-reveal .reveal .heat-bar { scale: 1 1; transition: none; }
+}
 
 @theme inline {
     --font-heading: var(--font-sans);

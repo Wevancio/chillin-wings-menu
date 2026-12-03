@@ -1,25 +1,25 @@
-// Fracciones (x0, y0, x1, y1) sobre las fotos de la carta impresa (1545×2000).
-export type Crop = { src: string; box: [number, number, number, number] }
+﻿// Fracciones (x0, y0, x1, y1) sobre las fotos de la carta impresa (1545×2000).
+export type Crop = { src: string; box: [number, number, number, number]; alt: string }
 
 const m1 = `${import.meta.env.BASE_URL}img/menu-1.webp`
 const m2 = `${import.meta.env.BASE_URL}img/menu-2.webp`
 
 export const photos = {
-  wings: { src: m2, box: [0.3, 0.13, 0.945, 0.415] },
-  combo: { src: m1, box: [0.43, 0.13, 0.87, 0.295] },
-  panchas: { src: m1, box: [0.52, 0.28, 0.99, 0.565] },
-  platter: { src: m2, box: [0.4, 0.86, 0.945, 1] },
-  salad: { src: m2, box: [0.786, 0.495, 1, 0.7] },
-  dedos: { src: m2, box: [0.595, 0.685, 0.94, 0.845] },
-  cakes: { src: m1, box: [0.05, 0.735, 0.4, 0.905] },
-  drink: { src: m1, box: [0.4, 0.7, 0.686, 1] },
+  wings: { src: m2, box: [0.3, 0.13, 0.945, 0.415], alt: 'Canasta de alitas bañadas en salsa con zanahoria, apio y ranch' },
+  combo: { src: m1, box: [0.43, 0.13, 0.87, 0.295], alt: 'Boneless, dedos de queso, apio, zanahoria y papas en canasta' },
+  panchas: { src: m1, box: [0.52, 0.28, 0.99, 0.565], alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
+  platter: { src: m2, box: [0.43, 0.84, 0.945, 1], alt: 'Charola con alitas, boneless, papas, aros de cebolla y dedos de queso' },
+  salad: { src: m2, box: [0.786, 0.495, 1, 0.7], alt: 'Ensalada con boneless, jamón, piña y queso' },
+  dedos: { src: m2, box: [0.595, 0.685, 0.94, 0.845], alt: 'Dedos de queso con ranch' },
+  cakes: { src: m1, box: [0.05, 0.735, 0.4, 0.905], alt: 'Pastel de zanahoria y pastel de chocolate' },
+  drink: { src: m1, box: [0.4, 0.7, 0.686, 1], alt: 'Vaso de té de la casa con hielo' },
 } satisfies Record<string, Crop>
 
 export type Item = { name: string; price: number | string; desc?: string; tag?: string }
 
 export const paquetes: Item[] = [
   { name: 'Paquete 1', price: 370, desc: '12 alitas, 6 aros, orden de papas.' },
-  { name: 'Paquete 2', price: 480, desc: '12 alitas, 6 aros, 6 dedos de queso, orden de papas.', tag: 'Favorito' },
+  { name: 'Paquete 2', price: 480, desc: '12 alitas, 6 aros, 6 dedos de queso, orden de papas.' },
   { name: 'Paquete 3', price: 890, desc: '24 alitas, 12 aros, 12 dedos, orden de papas.', tag: 'Para compartir' },
   { name: 'Paquete 4', price: 405, desc: '300 g de boneless, 6 aros, 6 dedos, orden de papas.' },
   { name: 'Paquete 5', price: 550, desc: '600 g de boneless, 6 aros, 6 dedos, orden de papas.' },
