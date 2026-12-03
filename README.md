@@ -1,32 +1,21 @@
-# React + TypeScript + Vite
+# Chillin Wings · Menú digital
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Demo del menú de Chillin Wings (Nogales, Sonora, desde 2010).
 
-Currently, two official plugins are available:
+- `/` — versión 1: React + Tailwind v4, fondo animado GradientWaves.
+- `/v2/` — versión 2: HTML estático (Hallmark, tema Sticker).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Los datos del menú viven en `src/menu.ts`; las fotos son recortes de la carta impresa (`public/img`).
 
-## React Compiler
+## Correr en local
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Abre http://localhost:5173/chillin-wings-menu/
+
+## Publicar
+
+Cada push a `main` construye y publica en GitHub Pages (`.github/workflows/deploy.yml`).

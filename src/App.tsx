@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+﻿import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import GradientWaves from '@/components/GradientWaves'
 import {
   bebidas, boneless, extras, paquetes, photos, postres, salsas, sides, wings,
@@ -48,7 +48,7 @@ function Photo({ crop, className = '', priority }: { crop: Crop; className?: str
 function Heading({ kicker, title, light }: { kicker: string; title: string; light?: boolean }) {
   return (
     <header className="reveal mb-8">
-      <p className={`font-script text-3xl ${light ? 'text-gold' : 'text-flame'}`}>{kicker}</p>
+      <p className={`font-script text-3xl ${light ? 'text-sun' : 'text-flame'}`}>{kicker}</p>
       <h2 className={`font-display text-5xl font-black uppercase leading-none tracking-tight sm:text-6xl ${light ? 'text-white' : 'text-cocoa'}`}>
         {title}
       </h2>
@@ -92,7 +92,8 @@ function useActiveSection(nav: React.RefObject<HTMLUListElement | null>) {
   const [active, setActive] = useState('paquetes')
   useEffect(() => {
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      // Postres y Bebidas comparten fila en escritorio: si entran juntas, gana la primera.
+      (entries) => { const hit = entries.find((e) => e.isIntersecting); if (hit) setActive(hit.target.id) },
       { rootMargin: '-45% 0px -50% 0px' },
     )
     NAV.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el) })
@@ -125,9 +126,23 @@ function useReveal() {
   }, [])
 }
 
+// La barra está pegada cuando el marcador justo encima de ella sale de la pantalla.
+function useStuck(sentinel: React.RefObject<HTMLDivElement | null>) {
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    if (!sentinel.current) return
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting))
+    io.observe(sentinel.current)
+    return () => io.disconnect()
+  }, [sentinel])
+  return stuck
+}
+
 export default function App() {
   const navRef = useRef<HTMLUListElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
   const active = useActiveSection(navRef)
+  const stuck = useStuck(sentinelRef)
   useReveal()
 
   return (
@@ -140,12 +155,12 @@ export default function App() {
         </div>
         <div className="mx-auto grid max-w-5xl items-center gap-8 px-5 pb-14 pt-8 md:min-h-[92svh] md:grid-cols-2 md:gap-10 md:pb-16 md:pt-10">
           <div>
-            <p className="hero-in text-xs font-bold uppercase tracking-[0.3em] text-white/85" style={stagger(0)}>Est. 2010 · Nogales, Sonora</p>
+            <p className="hero-in text-xs font-bold uppercase tracking-[0.3em] text-cocoa" style={stagger(0)}>Est. 2010 · Nogales, Sonora</p>
             <h1 className="mt-4 leading-none">
               <span className="hero-in block -rotate-6 font-script text-7xl drop-shadow-md sm:text-9xl" style={stagger(1)}>Chillin</span>
               <span className="hero-in mt-1 block pl-2 text-5xl font-black tracking-wide sm:text-7xl" style={stagger(2)}>WINGS</span>
             </h1>
-            <p className="hero-in mt-5 max-w-sm text-lg font-semibold text-white" style={stagger(3)}>
+            <p className="hero-in mt-5 max-w-sm text-xl font-bold text-white" style={stagger(3)}>
               Alitas, boneless y panchas bañadas en 8 salsas de la casa. Contigo desde 2010.
             </p>
             <div className="hero-in mt-7 flex flex-wrap gap-3" style={stagger(4)}>
@@ -164,7 +179,9 @@ export default function App() {
       </section>
 
       {/* NAV */}
-      <nav aria-label="Categorías del menú" className="sticky top-0 z-20 border-b border-cocoa/10 bg-paper/95">
+      <div ref={sentinelRef} aria-hidden="true" />
+      <nav aria-label="Categorías del menú" data-stuck={stuck || undefined} className="sticky top-0 z-20 border-b border-cocoa/10 bg-paper/95">
+        <div aria-hidden="true" className="stuck-shadow pointer-events-none absolute inset-0 -z-10" />
         <ul ref={navRef} className="mx-auto flex max-w-5xl snap-x gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none]">
           {NAV.map(([id, label]) => (
             <li key={id} className="snap-start">
@@ -208,14 +225,14 @@ export default function App() {
       </Section>
 
       {/* WINGS & BONELESS */}
-      <Section id="wings" className="bg-flame text-white">
+      <Section id="wings" className="bg-ember text-white">
         <div className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
           <div>
             <Heading kicker="las de siempre" title="Wings" light />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-2">
               {wings.map((w, i) => (
                 <div key={w.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
-                  <p className="text-4xl font-black leading-none tabular-nums">{w.size}<span className="ml-1 text-base font-bold uppercase text-white/80">{w.unit}</span></p>
+                  <p className="text-4xl font-black leading-none tabular-nums">{w.size}<span className="ml-1 text-base font-bold uppercase text-white">{w.unit}</span></p>
                   <p className="mt-3"><Price value={w.price} invert /></p>
                 </div>
               ))}
@@ -224,7 +241,7 @@ export default function App() {
             <div className="mt-4 grid grid-cols-2 gap-3">
               {boneless.map((b, i) => (
                 <div key={b.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
-                  <p className="text-4xl font-black leading-none tabular-nums">{b.size}<span className="ml-1 text-base font-bold uppercase text-white/80">{b.unit}</span></p>
+                  <p className="text-4xl font-black leading-none tabular-nums">{b.size}<span className="ml-1 text-base font-bold uppercase text-white">{b.unit}</span></p>
                   <p className="mt-3"><Price value={b.price} invert /></p>
                 </div>
               ))}
@@ -248,7 +265,7 @@ export default function App() {
             {salsas.map((s, i) => (
               <li
                 key={s.name}
-                className={`reveal rounded-full px-4 py-2 text-sm font-extrabold uppercase shadow-sm ${i < 5 ? 'text-white' : 'text-cocoa'}`}
+                className={`reveal rounded-full px-4 py-2 text-sm font-extrabold uppercase shadow-sm ${i < 2 ? 'text-white' : 'text-cocoa'}`}
                 style={{ backgroundColor: s.color, ...stagger(i) }}
               >
                 {s.name}

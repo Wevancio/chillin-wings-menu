@@ -1,4 +1,5 @@
 ﻿// Fracciones (x0, y0, x1, y1) sobre las fotos de la carta impresa (1545×2000).
+// shortcut: cada recorte descarga la carta completa (~430 KB) y supone ese tamaño; cambiar a fotos ya recortadas cuando el cliente mande las suyas.
 export type Crop = { src: string; box: [number, number, number, number]; alt: string }
 
 const m1 = `${import.meta.env.BASE_URL}img/menu-1.webp`
@@ -45,7 +46,7 @@ export const boneless = [
 export const salsas = [
   { name: 'Habanero', color: '#d7141a' },
   { name: 'Chillin', color: '#e0251b' },
-  { name: 'Mango Habanero', color: '#e63a1d' },
+  { name: 'Mango Habanero', color: '#ec4a1f' },
   { name: 'Piña Habanero', color: '#ec5120' },
   { name: 'Tamarindo Habanero', color: '#f26a22' },
   { name: 'Chipotle', color: '#f78a24' },
