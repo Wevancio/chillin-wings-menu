@@ -203,15 +203,17 @@ export default function App() {
       {/* PAQUETES */}
       <Section id="paquetes">
         <Heading kicker="pa' compartir" title="Paquetes" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="reveal sm:col-span-2 lg:col-span-1 lg:row-span-2">
+        {/* Foto fija a la izquierda y tarjetas en dos columnas: sin huecos en la cuadrícula */}
+        <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
+          <div className="reveal lg:sticky lg:top-20">
             <Photo crop={photos.combo} className="rounded-3xl" />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
           {paquetes.map((p, i) => (
             <article
               key={p.name}
-              style={stagger(i % 3)}
-              className="reveal flex flex-col rounded-3xl bg-white p-5 shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0"
+              style={stagger(i % 2)}
+              className={`reveal flex flex-col ${i === paquetes.length - 1 && i % 2 === 0 ? 'sm:col-span-2' : ''} rounded-3xl bg-white p-5 shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0`}
             >
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-black uppercase leading-tight">{p.name}</h3>
@@ -221,6 +223,7 @@ export default function App() {
               {p.tag && <span className="mt-4 w-fit rounded-full bg-gold/25 px-3 py-1 text-xs font-bold uppercase text-cocoa">{p.tag}</span>}
             </article>
           ))}
+          </div>
         </div>
       </Section>
 
