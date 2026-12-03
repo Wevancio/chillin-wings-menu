@@ -1,9 +1,7 @@
-﻿import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+﻿import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import GradientWaves from '@/components/GradientWaves'
-import {
-  bebidas, boneless, extras, paquetes, photos, postres, salsas, sides, wings,
-  type Crop, type Item,
-} from '@/menu'
+import { photos, type Crop, type Item } from '@/menu'
+import { useMenu, type Menu } from '@/sheet'
 
 const NAV = [
   ['paquetes', 'Paquetes'],
@@ -83,7 +81,7 @@ function Row({ item, i }: { item: Item; i: number }) {
 
 // Todo lo que se puede buscar, con la sección a la que lleva.
 type Hit = { name: string; desc?: string; price?: Item['price']; sec: (typeof NAV)[number][0] }
-const INDEX: Hit[] = [
+const buildIndex = ({ paquetes, wings, boneless, salsas, extras, sides, postres, bebidas }: Menu): Hit[] => [
   ...paquetes.map((i) => ({ ...i, sec: 'paquetes' as const })),
   ...wings.map((w) => ({ name: `Wings ${w.size} ${w.unit}`, price: w.price, sec: 'wings' as const })),
   ...boneless.map((b) => ({ name: `Boneless ${b.size} ${b.unit}`, price: b.price, sec: 'wings' as const })),
@@ -96,10 +94,11 @@ const INDEX: Hit[] = [
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const LABEL = Object.fromEntries(NAV) as Record<Hit['sec'], string>
 
-function MenuSearch() {
+function MenuSearch({ menu }: { menu: Menu }) {
   const [q, setQ] = useState('')
+  const index = useMemo(() => buildIndex(menu), [menu])
   const terms = fold(q).split(/\s+/).filter(Boolean)
-  const hits = terms.length ? INDEX.filter((h) => terms.every((t) => fold(`${h.name} ${h.desc ?? ''}`).includes(t))) : []
+  const hits = terms.length ? index.filter((h) => terms.every((t) => fold(`${h.name} ${h.desc ?? ''}`).includes(t))) : []
   return (
     <div className="mx-auto max-w-5xl px-5 pt-10">
       <label className="relative block">
@@ -199,6 +198,8 @@ function useStuck(sentinel: React.RefObject<HTMLDivElement | null>) {
 }
 
 export default function App() {
+  const menu = useMenu()
+  const { paquetes, wings, boneless, salsas, extras, sides, postres, bebidas } = menu
   const navRef = useRef<HTMLUListElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const active = useActiveSection(navRef)
@@ -221,7 +222,7 @@ export default function App() {
               <span className="hero-in mt-1 block pl-2 text-5xl font-black tracking-wide sm:text-7xl" style={stagger(2)}>WINGS</span>
             </h1>
             <p className="hero-in mt-5 max-w-sm text-xl font-bold text-white" style={stagger(3)}>
-              Alitas, boneless y panchas bañadas en 8 salsas de la casa. Contigo desde 2010.
+              Alitas, boneless y panchas bañadas en {salsas.length} salsas de la casa. Contigo desde 2010.
             </p>
             <div className="hero-in mt-7 flex flex-wrap gap-3" style={stagger(4)}>
               <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember shadow-lg shadow-ember/30 hover:bg-paper ${PRESS} ${FOCUS}`}>
@@ -260,7 +261,7 @@ export default function App() {
         </ul>
       </nav>
 
-      <MenuSearch />
+      <MenuSearch menu={menu} />
 
       {/* PAQUETES */}
       <Section id="paquetes">
