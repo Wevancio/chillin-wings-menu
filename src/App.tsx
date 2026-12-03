@@ -79,6 +79,64 @@ function Row({ item, i }: { item: Item; i: number }) {
   )
 }
 
+// Todo lo que se puede buscar, con la sección a la que lleva.
+type Hit = { name: string; desc?: string; price?: Item['price']; sec: (typeof NAV)[number][0] }
+const INDEX: Hit[] = [
+  ...paquetes.map((i) => ({ ...i, sec: 'paquetes' as const })),
+  ...wings.map((w) => ({ name: `Wings ${w.size} ${w.unit}`, price: w.price, sec: 'wings' as const })),
+  ...boneless.map((b) => ({ name: `Boneless ${b.size} ${b.unit}`, price: b.price, sec: 'wings' as const })),
+  ...salsas.map((s) => ({ name: `Salsa ${s.name}`, sec: 'salsas' as const })),
+  ...extras.map((i) => ({ ...i, sec: 'salsas' as const })),
+  ...sides.map((i) => ({ ...i, sec: 'sides' as const })),
+  ...postres.map((i) => ({ ...i, sec: 'postres' as const })),
+  ...bebidas.map((i) => ({ ...i, sec: 'bebidas' as const })),
+]
+const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const LABEL = Object.fromEntries(NAV) as Record<Hit['sec'], string>
+
+function MenuSearch() {
+  const [q, setQ] = useState('')
+  const terms = fold(q).split(/\s+/).filter(Boolean)
+  const hits = terms.length ? INDEX.filter((h) => terms.every((t) => fold(`${h.name} ${h.desc ?? ''}`).includes(t))) : []
+  return (
+    <div className="mx-auto max-w-5xl px-5 pt-10">
+      <label className="relative block">
+        <span className="sr-only">Buscar en el menú</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-cocoa/50" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Busca: boneless, queso, mango…"
+          className="min-h-12 w-full rounded-full bg-white pl-12 pr-5 text-base font-semibold text-cocoa shadow-sm ring-1 ring-cocoa/10 placeholder:text-cocoa/45 outline-none focus-visible:ring-4 focus-visible:ring-gold"
+        />
+      </label>
+      <p aria-live="polite" className="sr-only">{terms.length ? `${hits.length} resultados` : ''}</p>
+      {terms.length > 0 && (
+        <div className="mt-3 rounded-3xl bg-white p-2 shadow-sm ring-1 ring-cocoa/5">
+          {hits.length ? (
+            <ul>
+              {hits.map((h) => (
+                <li key={`${h.sec}-${h.name}`}>
+                  <a href={`#${h.sec}`} onClick={() => setQ('')} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-cocoa/5 ${FOCUS}`}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display font-extrabold uppercase text-cocoa">{h.name}</span>
+                      <span className="block text-xs font-semibold text-cocoa/60">{LABEL[h.sec]}</span>
+                    </span>
+                    {h.price !== undefined && <Price value={h.price} />}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-3 py-3 text-sm font-semibold text-cocoa/70">Nada con «{q.trim()}». Prueba con alitas, boneless o papas.</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Section({ id, className = '', children }: { id: string; className?: string; children: ReactNode }) {
   return (
     <section id={id} className={`px-5 py-16 sm:py-20 ${className}`}>
@@ -199,6 +257,8 @@ export default function App() {
           ))}
         </ul>
       </nav>
+
+      <MenuSearch />
 
       {/* PAQUETES */}
       <Section id="paquetes">
