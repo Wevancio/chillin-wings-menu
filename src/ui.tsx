@@ -1,0 +1,41 @@
+// Piezas de interfaz que comparten el menú, la vista de producto y el pedido.
+import type { CSSProperties } from 'react'
+import type { Item } from '@/menu'
+
+export const money = (p: Item['price']) => `$${p}`
+
+// Retraso escalonado para la aparición de cada elemento (ver .reveal en index.css).
+export const stagger = (i: number) => ({ '--i': i }) as CSSProperties
+
+export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export const PRESS = 'transition-[scale,background-color,color,box-shadow] duration-[120ms] ease-snap active:scale-[0.97] motion-reduce:active:scale-100'
+export const FOCUS = 'outline-none focus-visible:ring-4 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cocoa'
+
+export const ICON = {
+  eye: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z',
+  close: 'M6 6l12 12M18 6 6 18',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  check: 'm5 12 5 5 9-10',
+  prev: 'm15 6-6 6 6 6',
+  next: 'm9 6 6 6-6 6',
+  replay: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4',
+  bag: 'M6 8h12l-1 12H7L6 8ZM9 8V6a3 3 0 0 1 6 0v2',
+}
+
+export function Svg({ d, className = 'size-4' }: { d: string; className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  )
+}
+
+export function Price({ value, invert }: { value: Item['price']; invert?: boolean }) {
+  return (
+    <span className={`shrink-0 rounded-lg px-2.5 py-1 font-display text-lg font-extrabold leading-none tabular-nums ${invert ? 'bg-white text-ember' : 'bg-ember text-white'}`}>
+      {money(value)}
+    </span>
+  )
+}

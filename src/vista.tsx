@@ -1,0 +1,221 @@
+// "Ver qué lleva": el plato entra y se arma, los ingredientes aparecen uno a uno y se recorren solos;
+// con flechas (o deslizando) pasas al siguiente producto y lo agregas al pedido desde ahí.
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { views } from '@/menu'
+import type { Menu } from '@/sheet'
+import { conSalsa, opciones, useCart, type Opcion } from '@/pedido'
+import { FOCUS, ICON, PRESS, Svg, money, reduced, stagger } from '@/ui'
+
+const NOMBRES = Object.keys(views)
+const VistaCtx = createContext<(name: string) => void>(() => {})
+
+export function VistaProvider({ menu, children }: { menu: Menu; children: ReactNode }) {
+  const [i, setI] = useState<number | null>(null)
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { if (i !== null && !ref.current?.open) ref.current?.showModal() }, [i])
+  const ir = (d: number) => setI((x) => (x === null ? x : (x + d + NOMBRES.length) % NOMBRES.length))
+  return (
+    <VistaCtx.Provider value={(name) => setI(NOMBRES.indexOf(name))}>
+      {children}
+      <dialog
+        ref={ref}
+        aria-label={i === null ? 'Producto' : NOMBRES[i]}
+        onClose={() => setI(null)}
+        onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
+        onKeyDown={(e) => {
+          if ((e.target as HTMLElement).closest('input, select, textarea')) return
+          if (e.key === 'ArrowLeft') ir(-1)
+          if (e.key === 'ArrowRight') ir(1)
+        }}
+        className="product-view m-0 h-dvh max-h-none w-full max-w-none bg-white p-0 font-display text-cocoa shadow-2xl sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100%-2rem))] sm:rounded-[2rem]"
+      >
+        {i !== null && <Escena key={i} name={NOMBRES[i]} pos={i} menu={menu} ir={ir} cerrar={() => ref.current?.close()} />}
+      </dialog>
+    </VistaCtx.Provider>
+  )
+}
+
+export function VerButton({ name, light }: { name: string; light?: boolean }) {
+  const ver = useContext(VistaCtx)
+  if (!views[name]) return null
+  return (
+    <button
+      type="button"
+      onClick={() => ver(name)}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-white/15 text-white ring-1 ring-white/40 hover:bg-white/25' : 'bg-cocoa/[0.06] text-ember hover:bg-cocoa/10'}`}
+    >
+      <Svg d={ICON.eye} />
+      Ver qué lleva
+    </button>
+  )
+}
+
+// Qué se puede pedir de cada vista: tamaños de Wings/Boneless o el producto con su precio.
+function pedirDe(name: string, menu: Menu): { kicker: string; desc?: string; ops: Opcion[] } {
+  if (name === 'Wings') return { kicker: 'las de siempre', ops: menu.wings.map((w) => ({ label: `${w.size} ${w.unit}`, price: w.price })) }
+  if (name === 'Boneless') return { kicker: 'sin hueso', ops: menu.boneless.map((b) => ({ label: `${b.size} ${b.unit}`, price: b.price })) }
+  const paq = menu.paquetes.find((x) => x.name === name)
+  const it = paq ?? menu.sides.find((x) => x.name === name)
+  return it ? { kicker: paq ? "pa' compartir" : "pa' acompañar", desc: it.desc, ops: opciones(it) } : { kicker: '', ops: [] }
+}
+
+const BTN_ICON = `grid size-11 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`
+
+function Escena({ name, pos, menu, ir, cerrar }: { name: string; pos: number; menu: Menu; ir: (d: number) => void; cerrar: () => void }) {
+  const v = views[name]
+  const { kicker, desc, ops } = pedirDe(name, menu)
+  const lleva = conSalsa(`${name} ${desc ?? ''}`)
+  const { agregar, abrir } = useCart()
+  const [run, setRun] = useState(0) // cambia para volver a armar el plato
+  const [on, setOn] = useState<number | null>(null)
+  const [op, setOp] = useState(0)
+  const [salsa, setSalsa] = useState('')
+  const [qty, setQty] = useState(1)
+  const [ok, setOk] = useState(false)
+  const tour = useRef<number[]>([])
+  const toque = useRef<number | null>(null)
+
+  // Recorrido automático: cuando el plato termina de armarse, marca cada ingrediente uno por uno.
+  useEffect(() => {
+    if (reduced()) return
+    const n = v.spots.length
+    tour.current = [...v.spots.map((_, k) => window.setTimeout(() => setOn(k), 1200 + k * 1300)), window.setTimeout(() => setOn(null), 1200 + n * 1300)]
+    return () => tour.current.forEach(clearTimeout)
+  }, [run, v])
+  const tocar = (k: number | null) => { tour.current.forEach(clearTimeout); setOn(k) }
+  const opcion = ops[op]
+
+  return (
+    <div className="grid h-full grid-rows-[auto_1fr] sm:block">
+      <header className="flex items-center gap-2 px-4 py-3 sm:absolute sm:inset-x-0 sm:top-0 sm:z-10">
+        <button type="button" onClick={() => ir(-1)} aria-label="Producto anterior" className={BTN_ICON}><Svg d={ICON.prev} className="size-5" /></button>
+        <span className="w-12 text-center text-sm font-bold tabular-nums text-cocoa/60">{pos + 1} / {NOMBRES.length}</span>
+        <button type="button" onClick={() => ir(1)} aria-label="Producto siguiente" className={BTN_ICON}><Svg d={ICON.next} className="size-5" /></button>
+        <button type="button" onClick={() => { setOn(null); setRun((r) => r + 1) }} aria-label="Volver a armar el plato" className={`${BTN_ICON} ml-auto`}><Svg d={ICON.replay} className="size-5" /></button>
+        <button type="button" onClick={cerrar} aria-label="Cerrar" className={BTN_ICON}><Svg d={ICON.close} className="size-5" /></button>
+      </header>
+
+      <div className="overflow-y-auto pb-24 sm:grid sm:pb-0 sm:max-h-[calc(100dvh-2rem)] sm:grid-cols-[1.15fr_1fr]">
+        {/* Escenario: se desliza a los lados para cambiar de producto */}
+        <div
+          className="relative grid touch-pan-y place-items-center bg-white px-4 pb-6 sm:pt-16"
+          onPointerDown={(e) => { toque.current = e.clientX }}
+          onPointerUp={(e) => {
+            const dx = toque.current === null ? 0 : e.clientX - toque.current
+            toque.current = null
+            if (Math.abs(dx) > 60) ir(dx < 0 ? 1 : -1)
+          }}
+        >
+          <div key={run} className="plato-in relative w-full max-w-lg">
+            <img src={v.src} alt={v.alt} draggable={false} className="block w-full" />
+            {v.spots.map((s, k) => (
+              <button
+                key={s.label}
+                type="button"
+                aria-label={s.label}
+                aria-pressed={on === k}
+                onClick={() => tocar(on === k ? null : k)}
+                className={`spot absolute isolate grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${FOCUS}`}
+                style={{ left: `${s.x}%`, top: `${s.y}%`, ...stagger(k) }}
+              >
+                <span className={`grid size-7 place-items-center rounded-full text-xs font-black text-white shadow-lg ring-[3px] ring-white transition-[scale,background-color] duration-200 ease-snap ${on === k ? 'scale-125 bg-cocoa' : 'bg-ember'}`}>{k + 1}</span>
+              </button>
+            ))}
+            {on !== null && (
+              <p
+                key={on}
+                className={`spot-tip pointer-events-none absolute z-10 hidden max-w-[14rem] rounded-2xl bg-cocoa px-3 py-2 text-sm font-extrabold text-white shadow-xl sm:block ${v.spots[on].x > 55 ? '-translate-x-full' : ''}`}
+                style={{ left: `calc(${v.spots[on].x}% ${v.spots[on].x > 55 ? '- 1.75rem' : '+ 1.75rem'})`, top: `calc(${v.spots[on].y}% - 1.1rem)` }}
+              >
+                {v.spots[on].label}
+              </p>
+            )}
+          </div>
+          {/* En celular la etiqueta va abajo del plato para no taparlo */}
+          <p aria-live="polite" className="min-h-6 text-center text-sm font-extrabold text-cocoa sm:hidden">
+            {on !== null && <><span className="text-ember">{on + 1}.</span> {v.spots[on].label}</>}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-5 p-5 sm:p-8 sm:pt-20">
+          <div>
+            {kicker && <p className="font-script text-2xl leading-none text-flame">{kicker}</p>}
+            <h2 className="text-4xl font-black uppercase leading-none">{name}</h2>
+            {desc && <p className="mt-2 text-sm font-medium text-cocoa/70">{desc}</p>}
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Lo que lleva</p>
+            <ol className="grid gap-2">
+              {v.spots.map((s, k) => (
+                <li key={s.label} className="lleva-in" style={stagger(k)}>
+                  <button
+                    type="button"
+                    onClick={() => tocar(k)}
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold ${PRESS} ${FOCUS} ${on === k ? 'bg-ember text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}
+                  >
+                    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-black ${on === k ? 'bg-white text-ember' : 'bg-ember text-white'}`}>{k + 1}</span>
+                    {s.label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {opcion && (
+            <div className="mt-auto grid gap-4 border-t border-cocoa/10 pt-5">
+              {ops.length > 1 && (
+                <fieldset>
+                  <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Tamaño</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {ops.map((o, k) => (
+                      <button key={o.label} type="button" aria-pressed={op === k} onClick={() => setOp(k)}
+                        className={`min-h-11 rounded-full px-4 text-sm font-extrabold tabular-nums ${PRESS} ${FOCUS} ${op === k ? 'bg-cocoa text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}>
+                        {o.label} · {money(o.price)}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {lleva && (
+                <fieldset>
+                  <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Tu salsa</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {menu.salsas.map((x, k) => (
+                      <button key={x.name} type="button" aria-pressed={salsa === x.name} onClick={() => setSalsa(salsa === x.name ? '' : x.name)}
+                        className={`min-h-11 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS} ${k < 2 ? 'text-white' : 'text-cocoa'} ${salsa === x.name ? 'ring-4 ring-cocoa' : 'opacity-80 hover:opacity-100'}`}
+                        style={{ backgroundColor: x.color }}>
+                        {x.name}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {/* En celular el botón de agregar queda fijo abajo mientras recorres el producto */}
+              <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-cocoa/10 bg-white px-5 py-3 sm:static sm:border-0 sm:p-0">
+                <div className="flex items-center rounded-full bg-paper">
+                  <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Uno menos" className={`grid size-11 place-items-center rounded-full ${PRESS} ${FOCUS}`}><Svg d={ICON.minus} /></button>
+                  <span className="w-6 text-center font-black tabular-nums" aria-live="polite">{qty}</span>
+                  <button type="button" onClick={() => setQty((q) => q + 1)} aria-label="Uno más" className={`grid size-11 place-items-center rounded-full ${PRESS} ${FOCUS}`}><Svg d={ICON.plus} /></button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { agregar({ name, opcion: opcion.label, price: opcion.price, salsa, conSalsa: lleva }, qty); setOk(true) }}
+                  className={`flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-base font-extrabold uppercase text-white shadow-lg shadow-ember/30 ${PRESS} ${FOCUS} ${ok ? 'bg-cocoa' : 'bg-ember hover:bg-flame'}`}
+                >
+                  <Svg d={ok ? ICON.check : ICON.plus} />
+                  {ok ? 'Agregado' : `Agregar · ${money(opcion.price * qty)}`}
+                </button>
+              </div>
+              {ok && (
+                <button type="button" onClick={() => { cerrar(); abrir() }} className={`min-h-11 text-sm font-extrabold uppercase text-ember underline underline-offset-4 ${FOCUS}`}>
+                  Ver mi pedido
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

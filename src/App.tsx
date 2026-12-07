@@ -1,6 +1,9 @@
-﻿import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { floating, km, local, masCercana, photos, sucursales, views, type Crop, type Item } from '@/menu'
+﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { floating, km, local, masCercana, photos, sucursales, type Foto, type Item } from '@/menu'
+import { AddButton, CartProvider, PedirButton, conSalsa, opciones } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
+import { FOCUS, PRESS, Price, money, reduced, stagger } from '@/ui'
+import { VerButton, VistaProvider } from '@/vista'
 
 const NAV = [
   ['paquetes', 'Paquetes'],
@@ -17,32 +20,9 @@ const FB = 'https://www.facebook.com/chillinwingsnogales'
 // Número de la página oficial de Facebook (Información de contacto).
 const TEL = 'tel:+526313145324'
 
-const money = (p: Item['price']) => `$${p}`
 
-// Retraso escalonado para la aparición de cada elemento (ver .reveal en index.css).
-const stagger = (i: number) => ({ '--i': i }) as CSSProperties
-
-const PRESS = 'transition-[scale,background-color,color,box-shadow] duration-[120ms] ease-snap active:scale-[0.97] motion-reduce:active:scale-100'
-const FOCUS = 'outline-none focus-visible:ring-4 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cocoa'
-
-// Recorta una zona de la foto de la carta sin procesar imágenes.
-function Photo({ crop, className = '', priority }: { crop: Crop; className?: string; priority?: boolean }) {
-  const [x0, y0, x1, y1] = crop.box
-  const w = x1 - x0
-  const h = y1 - y0
-  return (
-    <div className={`relative overflow-hidden ${className}`} style={{ aspectRatio: `${w * 1545} / ${h * 2000}` }}>
-      <img
-        src={crop.src}
-        alt={crop.alt}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
-        decoding="async"
-        className="absolute max-w-none"
-        style={{ width: `${100 / w}%`, left: `${(-x0 / w) * 100}%`, top: `${(-y0 / h) * 100}%` }}
-      />
-    </div>
-  )
+function Photo({ crop, className = '' }: { crop: Foto; className?: string }) {
+  return <img src={crop.src} alt={crop.alt} width={crop.w} height={crop.h} loading="lazy" decoding="async" className={`block h-auto w-full ${className}`} />
 }
 
 function Heading({ kicker, title, light }: { kicker: string; title: string; light?: boolean }) {
@@ -56,90 +36,14 @@ function Heading({ kicker, title, light }: { kicker: string; title: string; ligh
   )
 }
 
-function Price({ value, invert }: { value: Item['price']; invert?: boolean }) {
+// Ver qué lleva (si tiene vista) + un botón de agregar por cada tamaño.
+function Acciones({ item }: { item: Item }) {
+  const salsa = conSalsa(`${item.name} ${item.desc ?? ''}`)
   return (
-    <span className={`shrink-0 rounded-lg px-2.5 py-1 font-display text-lg font-extrabold leading-none tabular-nums ${invert ? 'bg-white text-ember' : 'bg-ember text-white'}`}>
-      {money(value)}
-    </span>
-  )
-}
-
-// Botón "Ver qué lleva" + ventana con la foto del producto y puntos que se tocan para ver cada ingrediente.
-function ProductView({ name, light }: { name: string; light?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const [on, setOn] = useState<number | null>(null)
-  const v = views[name]
-  if (!v) return null
-  const close = () => ref.current?.close()
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => { setOn(null); ref.current?.showModal() }}
-        className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-white text-ember hover:bg-paper' : 'bg-cocoa/[0.06] text-ember hover:bg-cocoa/10'}`}
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /></svg>
-        Ver qué lleva
-      </button>
-      <dialog
-        ref={ref}
-        aria-label={name}
-        onClick={(e) => e.target === e.currentTarget && close()}
-        className="product-view m-auto w-[min(40rem,calc(100%-1.5rem))] max-h-[calc(100svh-1.5rem)] overflow-y-auto rounded-[2rem] bg-white p-0 font-display text-cocoa shadow-2xl"
-      >
-        <div className="relative bg-white">
-          <img src={v.src} alt={v.alt} className="block w-full" />
-          {v.spots.map((s, i) => (
-            <button
-              key={s.label}
-              type="button"
-              aria-label={s.label}
-              aria-pressed={on === i}
-              onClick={() => setOn(on === i ? null : i)}
-              className={`spot absolute isolate grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${FOCUS}`}
-              style={{ left: `${s.x}%`, top: `${s.y}%`, ...stagger(i) }}
-            >
-              <span className={`grid size-7 place-items-center rounded-full text-xs font-black ring-[3px] ring-white shadow-lg transition-[scale,background-color] duration-200 ease-snap ${on === i ? 'scale-110 bg-cocoa text-white' : 'bg-ember text-white'}`}>{i + 1}</span>
-            </button>
-          ))}
-          {on !== null && (
-            <p
-              key={on}
-              role="status"
-              className={`spot-tip pointer-events-none absolute z-10 hidden sm:block max-w-[14rem] rounded-2xl bg-cocoa px-3 py-2 text-sm font-extrabold text-white shadow-xl ${v.spots[on].x > 55 ? '-translate-x-full' : ''}`}
-              style={{ left: `calc(${v.spots[on].x}% ${v.spots[on].x > 55 ? '- 1.75rem' : '+ 1.75rem'})`, top: `calc(${v.spots[on].y}% - 1.1rem)` }}
-            >
-              {v.spots[on].label}
-            </p>
-          )}
-        </div>
-        <div className="border-t border-cocoa/10 p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="text-2xl font-black uppercase leading-tight">{name}</h3>
-              <p className="mt-1 text-sm font-semibold text-cocoa/70">Toca los números para ver lo que lleva.</p>
-            </div>
-            <button type="button" onClick={close} aria-label="Cerrar" className={`grid size-11 shrink-0 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
-            </button>
-          </div>
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2">
-            {v.spots.map((s, i) => (
-              <li key={s.label}>
-                <button
-                  type="button"
-                  onClick={() => setOn(i)}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold ${PRESS} ${FOCUS} ${on === i ? 'bg-ember text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}
-                >
-                  <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-black ${on === i ? 'bg-white text-ember' : 'bg-ember text-white'}`}>{i + 1}</span>
-                  {s.label}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </dialog>
-    </>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <VerButton name={item.name} />
+      {opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} salsa={salsa} />)}
+    </div>
   )
 }
 
@@ -152,7 +56,7 @@ function Row({ item, i }: { item: Item; i: number }) {
           {item.tag && <span className="ml-2 rounded-full bg-gold px-2 py-0.5 align-middle text-[0.65rem] font-bold text-cocoa">{item.tag}</span>}
         </p>
         {item.desc && <p className="mt-1 text-sm font-medium text-cocoa/70">{item.desc}</p>}
-        <ProductView name={item.name} />
+        <Acciones item={item} />
       </div>
       <Price value={item.price} />
     </li>
@@ -223,7 +127,7 @@ const fmtKm = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed
 
 // Pide la ubicación cuando el cliente llega a la sección (no al abrir la página),
 // marca la sucursal más cercana y la muestra en el mapa.
-function Sucursales() {
+function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const mapa = useRef<HTMLDivElement>(null)
   const [yo, setYo] = useState<Ubicacion>(null)
@@ -237,6 +141,7 @@ function Sucursales() {
         const p = { lat: coords.latitude, lng: coords.longitude }
         setYo(p)
         setSel(masCercana(p))
+        onCercana(masCercana(p))
       },
       () => setYo('negada'),
       { timeout: 10000, maximumAge: 300000 },
@@ -249,6 +154,8 @@ function Sucursales() {
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ubicar() } }, { rootMargin: '200px' })
     io.observe(el)
     return () => io.disconnect()
+    // Se pide una sola vez, al llegar a la sección.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const punto = yo && typeof yo === 'object' ? yo : null
@@ -289,7 +196,7 @@ function Sucursales() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => { setSel(i); mapa.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }}
+                      onClick={() => { setSel(i); mapa.current?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }) }}
                       aria-pressed={sel === i}
                       className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${sel === i ? 'bg-cocoa text-white' : 'bg-cocoa/[0.06] text-cocoa hover:bg-cocoa/10'}`}
                     >
@@ -351,7 +258,7 @@ function useActiveSection(nav: React.RefObject<HTMLUListElement | null>) {
     const chip = list?.querySelector<HTMLElement>(`[data-id="${active}"]`)
     if (!list || !chip) return
     const left = chip.offsetLeft - (list.clientWidth - chip.offsetWidth) / 2
-    list.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    list.scrollTo({ left, behavior: reduced() ? 'auto' : 'smooth' })
   }, [active, nav])
   return active
 }
@@ -392,10 +299,13 @@ export default function App() {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const active = useActiveSection(navRef)
   const stuck = useStuck(sentinelRef)
+  const [cercana, setCercana] = useState<number | null>(null)
   useReveal()
 
   return (
-    <main className="bg-paper font-display text-cocoa antialiased">
+    <CartProvider salsas={salsas} cercana={cercana}>
+    <VistaProvider menu={menu}>
+    <main className="bg-paper pb-24 font-display text-cocoa antialiased">
       {/* HERO */}
       <section className="relative isolate overflow-hidden bg-cocoa text-white">
         <img src={local.src} alt={local.alt} fetchPriority="high" className="hero-photo absolute inset-0 -z-20 size-full object-cover object-[28%_35%]" />
@@ -409,7 +319,8 @@ export default function App() {
               Alitas, boneless y panchas bañadas en {salsas.length} salsas de la casa. Contigo desde 2010.
             </p>
             <div className="hero-in mt-7 flex flex-wrap gap-3" style={stagger(2)}>
-              <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember shadow-lg shadow-ember/30 hover:bg-paper ${PRESS} ${FOCUS}`}>
+              <PedirButton className={`inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember shadow-lg shadow-ember/30 hover:bg-paper ${PRESS} ${FOCUS}`} />
+              <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
                 Ver menú
               </a>
               <a href={TEL} className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
@@ -464,7 +375,7 @@ export default function App() {
                 <Price value={p.price} />
               </div>
               <p className="mt-2 flex-1 text-sm font-medium text-cocoa/70">{p.desc}</p>
-              <div><ProductView name={p.name} /></div>
+              <Acciones item={p} />
               {p.tag && <span className="mt-4 w-fit rounded-full bg-gold/25 px-3 py-1 text-xs font-bold uppercase text-cocoa">{p.tag}</span>}
             </article>
           ))}
@@ -481,21 +392,27 @@ export default function App() {
               {wings.map((w, i) => (
                 <div key={w.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
                   <p className="text-4xl font-black leading-none tabular-nums">{w.size}<span className="ml-1 text-base font-bold uppercase text-white">{w.unit}</span></p>
-                  <p className="mt-3"><Price value={w.price} invert /></p>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <Price value={w.price} invert />
+                    <AddButton name="Wings" opcion={{ label: `${w.size} ${w.unit}`, price: w.price }} salsa light compact />
+                  </div>
                 </div>
               ))}
             </div>
-            <ProductView name="Wings" light />
+            <div className="mt-4"><VerButton name="Wings" light /></div>
             <h3 className="reveal mt-10 text-3xl font-black uppercase">Boneless</h3>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {boneless.map((b, i) => (
                 <div key={b.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
                   <p className="text-4xl font-black leading-none tabular-nums">{b.size}<span className="ml-1 text-base font-bold uppercase text-white">{b.unit}</span></p>
-                  <p className="mt-3"><Price value={b.price} invert /></p>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <Price value={b.price} invert />
+                    <AddButton name="Boneless" opcion={{ label: `${b.size} ${b.unit}`, price: b.price }} salsa light compact />
+                  </div>
                 </div>
               ))}
             </div>
-            <ProductView name="Boneless" light />
+            <div className="mt-4"><VerButton name="Boneless" light /></div>
           </div>
           <div className="reveal">
             {/* Recorte sin fondo: flota con su propia sombra, sin marco */}
@@ -533,7 +450,7 @@ export default function App() {
             {extras.map((e) => (
               <li key={e.name} className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3">
                 <span className="font-extrabold uppercase">{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span>
-                <Price value={e.price} />
+                <span className="flex items-center gap-2"><Price value={e.price} /><AddButton name={e.name} opcion={{ label: '', price: Number(e.price) }} compact /></span>
               </li>
             ))}
           </ul>
@@ -568,7 +485,10 @@ export default function App() {
               {bebidas.map((b, i) => (
                 <li key={b.name} style={stagger(i % 5)} className="reveal flex items-center justify-between gap-2 border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
                   <span className="text-sm font-extrabold uppercase">{b.name}</span>
-                  <span className="font-black tabular-nums text-ember">{money(b.price)}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-black tabular-nums text-ember">{money(b.price)}</span>
+                    <AddButton name={b.name} opcion={{ label: '', price: Number(b.price) }} compact />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -576,7 +496,7 @@ export default function App() {
         </Section>
       </div>
 
-      <Sucursales />
+      <Sucursales onCercana={setCercana} />
 
       {/* FOOTER */}
       <footer className="bg-cocoa px-5 py-14 text-center text-white">
@@ -592,5 +512,7 @@ export default function App() {
         </div>
       </footer>
     </main>
+    </VistaProvider>
+    </CartProvider>
   )
 }

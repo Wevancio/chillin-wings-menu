@@ -1,18 +1,15 @@
-﻿// Fracciones (x0, y0, x1, y1) sobre las fotos de la carta impresa (1545×2000).
-// shortcut: cada recorte descarga la carta completa (~430 KB) y supone ese tamaño; cambiar a fotos ya recortadas cuando el cliente mande las suyas.
-export type Crop = { src: string; box: [number, number, number, number]; alt: string }
-
-const m1 = `${import.meta.env.BASE_URL}img/menu-1.webp`
-const m2 = `${import.meta.env.BASE_URL}img/menu-2.webp`
+﻿// Fotos recortadas de la carta impresa y mejoradas con Magnific (Precision 4x). w/h evitan saltos al cargar.
+export type Foto = { src: string; alt: string; w: number; h: number }
+const carta = (f: string) => `${import.meta.env.BASE_URL}img/carta/${f}.webp`
 
 export const photos = {
-  combo: { src: m1, box: [0.43, 0.13, 0.87, 0.295], alt: 'Boneless, dedos de queso, apio, zanahoria y papas en canasta' },
-  panchas: { src: m1, box: [0.52, 0.28, 0.99, 0.565], alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
-  salad: { src: m2, box: [0.786, 0.495, 1, 0.7], alt: 'Ensalada con boneless, jamón, piña y queso' },
-  dedos: { src: m2, box: [0.595, 0.685, 0.94, 0.845], alt: 'Dedos de queso con ranch' },
-  cakes: { src: m1, box: [0.05, 0.735, 0.4, 0.905], alt: 'Pastel de zanahoria y pastel de chocolate' },
-  drink: { src: m1, box: [0.4, 0.7, 0.686, 1], alt: 'Vaso de té de la casa con hielo' },
-} satisfies Record<string, Crop>
+  combo: { src: carta('combo'), w: 1200, h: 582, alt: 'Boneless, dedos de queso, apio, zanahoria y papas en canasta' },
+  panchas: { src: carta('panchas'), w: 1200, h: 942, alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
+  salad: { src: carta('salad'), w: 1200, h: 1486, alt: 'Ensalada con boneless, jamón, piña y queso' },
+  dedos: { src: carta('dedos'), w: 1200, h: 720, alt: 'Dedos de queso con ranch' },
+  cakes: { src: carta('cakes'), w: 1200, h: 754, alt: 'Pastel de zanahoria y pastel de chocolate' },
+  drink: { src: carta('drink'), w: 1200, h: 1629, alt: 'Vaso de té de la casa con hielo' },
+} satisfies Record<string, Foto>
 
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
 export const floating = { src: `${import.meta.env.BASE_URL}img/alitas-flotando.webp`, alt: 'Canasta de alitas en dos salsas' }
@@ -148,12 +145,16 @@ export const bebidas: Item[] = [
 ]
 
 // Coordenadas tomadas de la ficha de cada sucursal en Google Maps.
-export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number }
+// whatsapp: número que recibe los pedidos para llevar de esa sucursal, con 52 al inicio (ej. '526311234567').
+// Vacío = los pedidos llegan a WHATSAPP_GENERAL.
+export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; whatsapp: string }
 export const sucursales: Sucursal[] = [
-  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271 },
-  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399 },
-  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299 },
+  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, whatsapp: '' },
+  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, whatsapp: '' },
+  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, whatsapp: '' },
 ]
+// Teléfono de la página oficial de Facebook (el mismo del botón Llamar).
+export const WHATSAPP_GENERAL = '526313145324'
 
 type Punto = { lat: number; lng: number }
 // Distancia en línea recta (haversine), en km.
