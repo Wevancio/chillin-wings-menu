@@ -1,16 +1,18 @@
-﻿// Fotos recortadas de la carta impresa y mejoradas con Magnific (Precision 4x). w/h evitan saltos al cargar.
+﻿// combo, panchas, salad y dedos: fotos de estudio de su Instagram; cakes y drink: recortes de la carta impresa.
+// Todas mejoradas con Magnific. w/h evitan saltos al cargar.
 export type Foto = { src: string; alt: string; w: number; h: number }
 const carta = (f: string) => `${import.meta.env.BASE_URL}img/carta/${f}.webp`
 
 export const photos = {
-  combo: { src: carta('combo'), w: 1200, h: 582, alt: 'Boneless, dedos de queso, apio, zanahoria y papas en canasta' },
-  panchas: { src: carta('panchas'), w: 1200, h: 942, alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
-  salad: { src: carta('salad'), w: 1200, h: 1486, alt: 'Ensalada con boneless, jamón, piña y queso' },
-  dedos: { src: carta('dedos'), w: 1200, h: 720, alt: 'Dedos de queso con ranch' },
+  combo: { src: carta('combo'), w: 1200, h: 700, alt: 'Charola con alitas, boneless, dedos de queso, aros de cebolla, papas, zanahoria y apio' },
+  panchas: { src: carta('panchas'), w: 1200, h: 960, alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
+  salad: { src: carta('salad'), w: 1200, h: 1000, alt: 'Ensalada con boneless en salsa y ranch' },
+  dedos: { src: carta('dedos'), w: 1200, h: 1200, alt: 'Dedos de queso y aros de cebolla con ranch' },
   cakes: { src: carta('cakes'), w: 1200, h: 754, alt: 'Pastel de zanahoria y pastel de chocolate' },
   drink: { src: carta('drink'), w: 1200, h: 1629, alt: 'Vaso de té de la casa con hielo' },
 } satisfies Record<string, Foto>
 
+export const logo = `${import.meta.env.BASE_URL}img/logo.webp`
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
 export const floating = { src: `${import.meta.env.BASE_URL}img/alitas-flotando.webp`, alt: 'Canasta de alitas en dos salsas' }
 
@@ -145,13 +147,17 @@ export const bebidas: Item[] = [
 ]
 
 // Coordenadas tomadas de la ficha de cada sucursal en Google Maps.
-// whatsapp: número que recibe los pedidos para llevar de esa sucursal, con 52 al inicio (ej. '526311234567').
+// mapa: qué buscar en el mapa cuando "Chillin Wings, <dirección>" no da con la sucursal.
+// whatsapp: número que recibe los pedidos para llevar (y el de Llamar), con 52 al inicio.
+// Tomados de sus publicaciones de Instagram ("Conoce nuestras sucursales" y "Horarios").
 // Vacío = los pedidos llegan a WHATSAPP_GENERAL.
-export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; whatsapp: string }
+export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; whatsapp: string; mapa?: string }
 export const sucursales: Sucursal[] = [
-  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, whatsapp: '' },
-  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, whatsapp: '' },
-  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, whatsapp: '' },
+  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, whatsapp: '526313145324' },
+  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, whatsapp: '526311629142' },
+  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, whatsapp: '526311588287' },
+  // Sin ficha propia en Google Maps: coordenadas del Coliseo Taurino; horario y teléfono de su publicación de feb 2024.
+  { name: 'Coliseo Taurino', address: 'Calle de la Fuente 3, Col. Moderna, Heroica Nogales, Son.', hours: ['Lunes: cerrado', 'Martes a domingo: 5:00 PM a 10:30 PM'], lat: 31.3067295, lng: -110.9443587, whatsapp: '526311728933', mapa: '31.3067295,-110.9443587' },
 ]
 // Teléfono de la página oficial de Facebook (el mismo del botón Llamar).
 export const WHATSAPP_GENERAL = '526313145324'

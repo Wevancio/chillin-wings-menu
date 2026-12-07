@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { floating, km, local, masCercana, photos, sucursales, type Foto, type Item } from '@/menu'
+import { floating, km, local, logo, masCercana, photos, sucursales, type Foto, type Item } from '@/menu'
 import { AddButton, CartProvider, PedirButton, conSalsa, opciones } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
 import { FOCUS, PRESS, Price, money, reduced, stagger } from '@/ui'
@@ -202,6 +202,11 @@ function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
                     >
                       Ver en el mapa
                     </button>
+                    {b.whatsapp && (
+                      <a href={`tel:+${b.whatsapp}`} className={`inline-flex min-h-11 items-center rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase text-cocoa hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+                        Llamar
+                      </a>
+                    )}
                     <a
                       href={`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`}
                       target="_blank"
@@ -221,7 +226,7 @@ function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
               key={s.name}
               title={`Mapa de la sucursal ${s.name}`}
               // Buscar por nombre + dirección hace que Google marque la ficha del local, no solo el punto.
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(`Chillin Wings, ${s.address}`)}&z=16&output=embed`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(s.mapa ?? `Chillin Wings, ${s.address}`)}&z=16&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               className="block aspect-[4/3] w-full border-0 md:aspect-square"
@@ -292,6 +297,27 @@ function useStuck(sentinel: React.RefObject<HTMLDivElement | null>) {
   return stuck
 }
 
+// Vasitos recortados de la historia "Elige tu favorita" (public/img/salsas). La primera palabra
+// del nombre manda: "Mango Habanero" es mango. Sin foto (ej. Naranja) se dibuja un vasito del color de picor.
+const VASOS = ['chillin', 'habanero', 'mango', 'pina', 'tamarindo', 'chipotle', 'bbq', 'ranch', 'queso']
+const ARCHIVO: Record<string, string> = { mango: 'mango-habanero', pina: 'pina-habanero' }
+const vaso = (name: string) => {
+  const k = fold(name).split(' ')[0]
+  return VASOS.includes(k) ? `${import.meta.env.BASE_URL}img/salsas/${ARCHIVO[k] ?? k}.webp` : undefined
+}
+
+function Vasito({ name, color, small }: { name: string; color?: string; small?: boolean }) {
+  const src = vaso(name)
+  const size = small ? 'size-10' : 'size-[4.5rem] sm:size-20'
+  if (src) return <img src={src} alt="" width={320} height={320} loading="lazy" className={`${size} shrink-0 drop-shadow-[0_6px_8px_rgb(61_11_11/0.22)]`} />
+  if (!color) return null
+  return (
+    <span aria-hidden="true" className={`${size} block shrink-0 rounded-full bg-white p-[7%] shadow-[0_6px_14px_rgb(61_11_11/0.18)]`}>
+      <span className="block size-full rounded-full shadow-[inset_0_3px_6px_rgb(0_0_0/0.3)]" style={{ backgroundColor: color }} />
+    </span>
+  )
+}
+
 export default function App() {
   const menu = useMenu()
   const { paquetes, wings, boneless, salsas, extras, sides, postres, bebidas } = menu
@@ -311,9 +337,11 @@ export default function App() {
         <img src={local.src} alt={local.alt} fetchPriority="high" className="hero-photo absolute inset-0 -z-20 size-full object-cover object-[28%_35%]" />
         {/* Oscurece abajo (y a la derecha en escritorio) para que el texto se lea sobre el cielo */}
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-cocoa via-cocoa/50 via-35% to-transparent md:bg-gradient-to-l md:from-cocoa/95 md:via-cocoa/45 md:via-45%" />
+        <h1 className="hero-in absolute left-5 top-5 sm:left-8 sm:top-8">
+          <img src={logo} alt="Chillin Wings" width={320} height={320} className="size-20 drop-shadow-[0_8px_16px_rgb(0_0_0/0.45)] sm:size-28" />
+        </h1>
         <div className="mx-auto flex min-h-[85svh] max-w-5xl flex-col justify-end px-5 pb-12 md:min-h-[92svh] md:items-end md:justify-center md:pb-16">
           <div className="md:max-w-sm">
-            <h1 className="sr-only">Chillin Wings</h1>
             <p className="hero-in text-xs font-bold uppercase tracking-[0.3em] text-sun" style={stagger(0)}>Est. 2010 · Nogales, Sonora</p>
             <p className="hero-in mt-3 text-2xl font-bold text-white" style={stagger(1)}>
               Alitas, boneless y panchas bañadas en {salsas.length} salsas de la casa. Contigo desde 2010.
@@ -435,21 +463,18 @@ export default function App() {
             <span>Más picante</span><span>Más suave</span>
           </div>
           <div className="heat-bar h-3 rounded-full bg-gradient-to-r from-ember via-flame to-gold" />
-          <ul className="mt-6 flex flex-wrap gap-2">
+          <ul className="mt-8 grid grid-cols-4 gap-x-3 gap-y-6 sm:grid-cols-8">
             {salsas.map((s, i) => (
-              <li
-                key={s.name}
-                className={`reveal rounded-full px-4 py-2 text-sm font-extrabold uppercase shadow-sm ${i < 2 ? 'text-white' : 'text-cocoa'}`}
-                style={{ backgroundColor: s.color, ...stagger(i) }}
-              >
-                {s.name}
+              <li key={s.name} className="reveal flex flex-col items-center gap-2 text-center" style={stagger(i)}>
+                <Vasito name={s.name} color={s.color} />
+                <span className="text-xs font-extrabold uppercase leading-tight">{s.name}</span>
               </li>
             ))}
           </ul>
           <ul className="mt-8 grid gap-3 sm:grid-cols-3">
             {extras.map((e) => (
               <li key={e.name} className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3">
-                <span className="font-extrabold uppercase">{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span>
+                <span className="flex items-center gap-3 font-extrabold uppercase"><Vasito name={e.name} small /><span>{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
                 <span className="flex items-center gap-2"><Price value={e.price} /><AddButton name={e.name} opcion={{ label: '', price: Number(e.price) }} compact /></span>
               </li>
             ))}
@@ -500,8 +525,7 @@ export default function App() {
 
       {/* FOOTER */}
       <footer className="bg-cocoa px-5 py-14 text-center text-white">
-        <p className="-rotate-3 font-script text-6xl text-flame">Chillin</p>
-        <p className="text-2xl font-black tracking-wide">WINGS</p>
+        <img src={logo} alt="Chillin Wings" width={320} height={320} loading="lazy" className="mx-auto size-32" />
         <p className="mx-auto mt-4 max-w-xs text-sm font-medium text-white/80">Llama a tu sucursal más cercana. Nogales, Sonora · desde 2010.</p>
         <a href={TEL} className={`mt-6 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-display text-lg font-extrabold tabular-nums text-ember hover:bg-paper ${PRESS} ${FOCUS}`}>
           Llamar · 631 314 5324
