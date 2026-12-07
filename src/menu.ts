@@ -16,6 +16,63 @@ export const photos = {
   drink: { src: m1, box: [0.4, 0.7, 0.686, 1], alt: 'Vaso de té de la casa con hielo' },
 } satisfies Record<string, Crop>
 
+export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
+
+// Vista de producto: foto de estudio con puntos (x, y en % de la foto) que dicen lo que lleva.
+// shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.
+export type View = { src: string; alt: string; spots: { x: number; y: number; label: string }[] }
+const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp`
+
+export const views: Record<string, View> = {
+  Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', spots: [
+    { x: 36.7, y: 63.2, label: 'Alitas bañadas en salsa' },
+    { x: 61.1, y: 53.9, label: 'Elige entre 8 salsas, de Naranja a Habanero' },
+  ] },
+  Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', spots: [
+    { x: 50, y: 60, label: 'Boneless en tu salsa' },
+    { x: 56, y: 46, label: 'Aderezo ranch' },
+    { x: 36.7, y: 62, label: 'Zanahoria' },
+    { x: 63, y: 68, label: 'Apio' },
+  ] },
+  'Dedos de queso': { src: prod('dedos'), alt: 'Dedos de queso con ranch', spots: [
+    { x: 51, y: 57, label: 'Dedos de queso empanizados' },
+    { x: 47.5, y: 77.5, label: 'Ranch para acompañar' },
+  ] },
+  'Ensalada Boneless': { src: prod('ensalada'), alt: 'Ensalada con boneless, jamón y queso', spots: [
+    { x: 52, y: 58, label: 'Boneless en salsa' },
+    { x: 22.2, y: 76.3, label: 'Lechuga fresca' },
+    { x: 37, y: 52, label: 'Jamón y queso' },
+  ] },
+  Panchas: { src: prod('panchas'), alt: 'Panchas: papas con queso, ranch y tocino', spots: [
+    { x: 30, y: 67.1, label: 'Papas sazonadas' },
+    { x: 44.4, y: 50, label: 'Queso' },
+    { x: 41.1, y: 76.3, label: 'Ranch' },
+    { x: 50, y: 36.8, label: 'Tocino' },
+  ] },
+  'Panchas Especiales': { src: prod('panchas-especiales'), alt: 'Panchas Especiales con boneless en salsa', spots: [
+    { x: 52.2, y: 36.8, label: 'Trocitos de boneless en salsa' },
+    { x: 58.9, y: 60.5, label: 'Ranch y tocino' },
+    { x: 38.9, y: 67.1, label: 'Papas sazonadas con queso' },
+  ] },
+  'Panchas Familiares': { src: prod('panchas-familiares'), alt: 'Charola familiar de panchas con boneless', spots: [
+    { x: 50, y: 50, label: 'Tamaño familiar: 3 a 5 personas' },
+    { x: 66.7, y: 63.2, label: 'Boneless en salsa' },
+    { x: 31.1, y: 67.1, label: 'Papas con queso, ranch y tocino' },
+  ] },
+  'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', spots: [
+    { x: 25.6, y: 67.1, label: '6 alitas en salsa' },
+    { x: 55.6, y: 78.9, label: '4 aros de cebolla' },
+    { x: 71.1, y: 57.9, label: '2 dedos de queso' },
+    { x: 55.6, y: 51.3, label: 'Zanahoria y apio' },
+  ] },
+  'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', spots: [
+    { x: 34.4, y: 76.3, label: '150 g de boneless' },
+    { x: 21.1, y: 55.3, label: '2 dedos de queso' },
+    { x: 70, y: 67.1, label: 'Papas sazonadas' },
+    { x: 45.6, y: 47.4, label: 'Zanahoria y apio' },
+  ] },
+}
+
 export type Item = { name: string; price: number | string; desc?: string; tag?: string }
 
 export const paquetes: Item[] = [

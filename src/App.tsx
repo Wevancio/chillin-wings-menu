@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import GradientWaves from '@/components/GradientWaves'
-import { photos, type Crop, type Item } from '@/menu'
+import { local, photos, views, type Crop, type Item } from '@/menu'
 import { useMenu, type Menu } from '@/sheet'
 
 const NAV = [
@@ -64,6 +63,85 @@ function Price({ value, invert }: { value: Item['price']; invert?: boolean }) {
   )
 }
 
+// Botón "Ver qué lleva" + ventana con la foto del producto y puntos que se tocan para ver cada ingrediente.
+function ProductView({ name, light }: { name: string; light?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [on, setOn] = useState<number | null>(null)
+  const v = views[name]
+  if (!v) return null
+  const close = () => ref.current?.close()
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => { setOn(null); ref.current?.showModal() }}
+        className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-white text-ember hover:bg-paper' : 'bg-cocoa/[0.06] text-ember hover:bg-cocoa/10'}`}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /></svg>
+        Ver qué lleva
+      </button>
+      <dialog
+        ref={ref}
+        aria-label={name}
+        onClick={(e) => e.target === e.currentTarget && close()}
+        className="product-view m-auto w-[min(40rem,calc(100%-1.5rem))] max-h-[calc(100svh-1.5rem)] overflow-y-auto rounded-[2rem] bg-white p-0 font-display text-cocoa shadow-2xl"
+      >
+        <div className="relative bg-white">
+          <img src={v.src} alt={v.alt} className="block w-full" />
+          {v.spots.map((s, i) => (
+            <button
+              key={s.label}
+              type="button"
+              aria-label={s.label}
+              aria-pressed={on === i}
+              onClick={() => setOn(on === i ? null : i)}
+              className={`spot absolute isolate grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${FOCUS}`}
+              style={{ left: `${s.x}%`, top: `${s.y}%`, ...stagger(i) }}
+            >
+              <span className={`grid size-7 place-items-center rounded-full text-xs font-black ring-[3px] ring-white shadow-lg transition-[scale,background-color] duration-200 ease-snap ${on === i ? 'scale-110 bg-cocoa text-white' : 'bg-ember text-white'}`}>{i + 1}</span>
+            </button>
+          ))}
+          {on !== null && (
+            <p
+              key={on}
+              role="status"
+              className={`spot-tip pointer-events-none absolute z-10 hidden sm:block max-w-[14rem] rounded-2xl bg-cocoa px-3 py-2 text-sm font-extrabold text-white shadow-xl ${v.spots[on].x > 55 ? '-translate-x-full' : ''}`}
+              style={{ left: `calc(${v.spots[on].x}% ${v.spots[on].x > 55 ? '- 1.75rem' : '+ 1.75rem'})`, top: `calc(${v.spots[on].y}% - 1.1rem)` }}
+            >
+              {v.spots[on].label}
+            </p>
+          )}
+        </div>
+        <div className="border-t border-cocoa/10 p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-2xl font-black uppercase leading-tight">{name}</h3>
+              <p className="mt-1 text-sm font-semibold text-cocoa/70">Toca los números para ver lo que lleva.</p>
+            </div>
+            <button type="button" onClick={close} aria-label="Cerrar" className={`grid size-11 shrink-0 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+            {v.spots.map((s, i) => (
+              <li key={s.label}>
+                <button
+                  type="button"
+                  onClick={() => setOn(i)}
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold ${PRESS} ${FOCUS} ${on === i ? 'bg-ember text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}
+                >
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-black ${on === i ? 'bg-white text-ember' : 'bg-ember text-white'}`}>{i + 1}</span>
+                  {s.label}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </dialog>
+    </>
+  )
+}
+
 function Row({ item, i }: { item: Item; i: number }) {
   return (
     <li className="reveal flex items-start gap-3 border-b border-dashed border-cocoa/15 py-4 last:border-0" style={stagger(i)}>
@@ -73,6 +151,7 @@ function Row({ item, i }: { item: Item; i: number }) {
           {item.tag && <span className="ml-2 rounded-full bg-gold px-2 py-0.5 align-middle text-[0.65rem] font-bold text-cocoa">{item.tag}</span>}
         </p>
         {item.desc && <p className="mt-1 text-sm font-medium text-cocoa/70">{item.desc}</p>}
+        <ProductView name={item.name} />
       </div>
       <Price value={item.price} />
     </li>
@@ -209,22 +288,18 @@ export default function App() {
   return (
     <main className="bg-paper font-display text-cocoa antialiased">
       {/* HERO */}
-      <section className="relative isolate overflow-hidden bg-flame text-white">
-        <div className="absolute inset-0 -z-10 opacity-90">
-          {/* dpr 1 y calidad baja: el fondo es difuso, así no pesa en navegadores lentos */}
-          <GradientWaves backgroundColor="#ff4517" horizonColor="#ffb21a" waveColor="#d7141a" crestColor="#ffd27a" quality="low" dpr={1} />
-        </div>
-        <div className="mx-auto grid max-w-5xl items-center gap-8 px-5 pb-14 pt-8 md:min-h-[92svh] md:grid-cols-2 md:gap-10 md:pb-16 md:pt-10">
-          <div>
-            <p className="hero-in text-xs font-bold uppercase tracking-[0.3em] text-cocoa" style={stagger(0)}>Est. 2010 · Nogales, Sonora</p>
-            <h1 className="mt-4 leading-none">
-              <span className="hero-in block -rotate-6 font-script text-7xl drop-shadow-md sm:text-9xl" style={stagger(1)}>Chillin</span>
-              <span className="hero-in mt-1 block pl-2 text-5xl font-black tracking-wide sm:text-7xl" style={stagger(2)}>WINGS</span>
-            </h1>
-            <p className="hero-in mt-5 max-w-sm text-xl font-bold text-white" style={stagger(3)}>
+      <section className="relative isolate overflow-hidden bg-cocoa text-white">
+        <img src={local.src} alt={local.alt} fetchPriority="high" className="hero-photo absolute inset-0 -z-20 size-full object-cover object-[28%_35%]" />
+        {/* Oscurece abajo (y a la derecha en escritorio) para que el texto se lea sobre el cielo */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-cocoa via-cocoa/50 via-35% to-transparent md:bg-gradient-to-l md:from-cocoa/95 md:via-cocoa/45 md:via-45%" />
+        <div className="mx-auto flex min-h-[85svh] max-w-5xl flex-col justify-end px-5 pb-12 md:min-h-[92svh] md:items-end md:justify-center md:pb-16">
+          <div className="md:max-w-sm">
+            <h1 className="sr-only">Chillin Wings</h1>
+            <p className="hero-in text-xs font-bold uppercase tracking-[0.3em] text-sun" style={stagger(0)}>Est. 2010 · Nogales, Sonora</p>
+            <p className="hero-in mt-3 text-2xl font-bold text-white" style={stagger(1)}>
               Alitas, boneless y panchas bañadas en {salsas.length} salsas de la casa. Contigo desde 2010.
             </p>
-            <div className="hero-in mt-7 flex flex-wrap gap-3" style={stagger(4)}>
+            <div className="hero-in mt-7 flex flex-wrap gap-3" style={stagger(2)}>
               <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember shadow-lg shadow-ember/30 hover:bg-paper ${PRESS} ${FOCUS}`}>
                 Ver menú
               </a>
@@ -232,9 +307,6 @@ export default function App() {
                 Llamar
               </a>
             </div>
-          </div>
-          <div className="hero-in" style={stagger(3)}>
-            <Photo crop={photos.wings} priority className="w-full animate-float rounded-[2rem] shadow-2xl shadow-ember/40 ring-8 ring-white/90 motion-reduce:animate-none" />
           </div>
         </div>
       </section>
@@ -283,6 +355,7 @@ export default function App() {
                 <Price value={p.price} />
               </div>
               <p className="mt-2 flex-1 text-sm font-medium text-cocoa/70">{p.desc}</p>
+              <div><ProductView name={p.name} /></div>
               {p.tag && <span className="mt-4 w-fit rounded-full bg-gold/25 px-3 py-1 text-xs font-bold uppercase text-cocoa">{p.tag}</span>}
             </article>
           ))}
@@ -303,6 +376,7 @@ export default function App() {
                 </div>
               ))}
             </div>
+            <ProductView name="Wings" light />
             <h3 className="reveal mt-10 text-3xl font-black uppercase">Boneless</h3>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {boneless.map((b, i) => (
@@ -312,6 +386,7 @@ export default function App() {
                 </div>
               ))}
             </div>
+            <ProductView name="Boneless" light />
           </div>
           <div className="reveal">
             <Photo crop={photos.platter} className="rounded-[2rem] shadow-2xl shadow-ember/50 ring-8 ring-white/90" />
