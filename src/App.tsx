@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { floating, local, photos, views, type Crop, type Item } from '@/menu'
+import { floating, km, local, masCercana, photos, sucursales, views, type Crop, type Item } from '@/menu'
 import { useMenu, type Menu } from '@/sheet'
 
 const NAV = [
@@ -9,6 +9,7 @@ const NAV = [
   ['sides', 'Sides'],
   ['postres', 'Postres'],
   ['bebidas', 'Bebidas'],
+  ['sucursales', 'Sucursales'],
 ] as const
 
 const IG = 'https://www.instagram.com/chillinwingsnogales/'
@@ -214,6 +215,114 @@ function MenuSearch({ menu }: { menu: Menu }) {
         </div>
       )}
     </div>
+  )
+}
+
+type Ubicacion = { lat: number; lng: number } | 'buscando' | 'negada' | null
+const fmtKm = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`)
+
+// Pide la ubicación cuando el cliente llega a la sección (no al abrir la página),
+// marca la sucursal más cercana y la muestra en el mapa.
+function Sucursales() {
+  const ref = useRef<HTMLDivElement>(null)
+  const mapa = useRef<HTMLDivElement>(null)
+  const [yo, setYo] = useState<Ubicacion>(null)
+  const [sel, setSel] = useState(0)
+
+  const ubicar = () => {
+    if (!navigator.geolocation) return setYo('negada')
+    setYo('buscando')
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const p = { lat: coords.latitude, lng: coords.longitude }
+        setYo(p)
+        setSel(masCercana(p))
+      },
+      () => setYo('negada'),
+      { timeout: 10000, maximumAge: 300000 },
+    )
+  }
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ubicar() } }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  const punto = yo && typeof yo === 'object' ? yo : null
+  const cerca = punto ? masCercana(punto) : -1
+  const s = sucursales[sel]
+
+  return (
+    <Section id="sucursales" className="bg-white">
+      <div ref={ref}>
+        <Heading kicker="ven a visitarnos" title="Sucursales" />
+        <p aria-live="polite" className="reveal -mt-4 mb-6 flex flex-wrap items-center gap-3 text-sm font-semibold text-cocoa/70">
+          {yo === 'buscando' && 'Buscando la sucursal más cercana a ti…'}
+          {punto && <span>Tu sucursal más cercana es <strong className="text-cocoa">{sucursales[cerca].name}</strong>, a {fmtKm(km(punto, sucursales[cerca]))}.</span>}
+          {(yo === 'negada' || yo === null) && (
+            <>
+              Activa tu ubicación para ver cuál te queda más cerca.
+              <button type="button" onClick={ubicar} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-ember px-4 font-extrabold uppercase text-white hover:bg-flame ${PRESS} ${FOCUS}`}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+                Usar mi ubicación
+              </button>
+            </>
+          )}
+        </p>
+        <div className="grid gap-6 md:grid-cols-[1fr_1.2fr] md:items-start">
+          <ul className="grid gap-3">
+            {sucursales.map((b, i) => (
+              <li key={b.name} className="reveal" style={stagger(i)}>
+                <article
+                  className={`rounded-3xl p-5 ring-1 transition-[box-shadow,background-color] duration-200 ease-snap ${sel === i ? 'bg-paper shadow-md ring-2 ring-ember' : 'bg-paper/60 ring-cocoa/10'}`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xl font-black uppercase leading-tight">{b.name}</h3>
+                    {i === cerca && <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold uppercase text-cocoa">La más cercana</span>}
+                    {punto && <span className="ml-auto text-sm font-extrabold tabular-nums text-ember">{fmtKm(km(punto, b))}</span>}
+                  </div>
+                  <p className="mt-2 text-sm font-semibold text-cocoa/80">{b.address}</p>
+                  <ul className="mt-2 text-sm font-medium text-cocoa/70">{b.hours.map((h) => <li key={h}>{h}</li>)}</ul>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setSel(i); mapa.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }}
+                      aria-pressed={sel === i}
+                      className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${sel === i ? 'bg-cocoa text-white' : 'bg-cocoa/[0.06] text-cocoa hover:bg-cocoa/10'}`}
+                    >
+                      Ver en el mapa
+                    </button>
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`inline-flex min-h-11 items-center rounded-full bg-ember px-4 text-sm font-extrabold uppercase text-white hover:bg-flame ${PRESS} ${FOCUS}`}
+                    >
+                      Cómo llegar
+                    </a>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ul>
+          {/* En celular el mapa va arriba para que se vea la sucursal marcada */}
+          <div ref={mapa} className="reveal order-first scroll-mt-20 overflow-hidden rounded-3xl shadow-lg ring-1 ring-cocoa/10 md:order-none md:sticky md:top-20">
+            <iframe
+              key={s.name}
+              title={`Mapa de la sucursal ${s.name}`}
+              // Buscar por nombre + dirección hace que Google marque la ficha del local, no solo el punto.
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(`Chillin Wings, ${s.address}`)}&z=16&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="block aspect-[4/3] w-full border-0 md:aspect-square"
+            />
+          </div>
+        </div>
+      </div>
+    </Section>
   )
 }
 
@@ -466,6 +575,8 @@ export default function App() {
           </div>
         </Section>
       </div>
+
+      <Sucursales />
 
       {/* FOOTER */}
       <footer className="bg-cocoa px-5 py-14 text-center text-white">

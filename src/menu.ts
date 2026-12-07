@@ -146,3 +146,22 @@ export const bebidas: Item[] = [
   { name: 'Dr. Pepper', price: 42 },
   { name: 'Té Arizona', price: 42 },
 ]
+
+// Coordenadas tomadas de la ficha de cada sucursal en Google Maps.
+export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number }
+export const sucursales: Sucursal[] = [
+  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271 },
+  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399 },
+  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299 },
+]
+
+type Punto = { lat: number; lng: number }
+// Distancia en línea recta (haversine), en km.
+export function km(a: Punto, b: Punto) {
+  const r = Math.PI / 180
+  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(h))
+}
+// Índice de la sucursal más cercana al punto.
+export const masCercana = (p: Punto, lista = sucursales) =>
+  lista.reduce((best, s, i) => (km(p, s) < km(p, lista[best]) ? i : best), 0)
