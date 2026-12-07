@@ -2,7 +2,9 @@
 import type { CSSProperties } from 'react'
 import type { Item } from '@/menu'
 
-export const money = (p: Item['price']) => (p === '' ? 'En sucursal' : `$${p}`)
+const MXN = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
+// $1,050 en vez de $1050: los totales del pedido pasan de mil fácilmente.
+export const money = (p: Item['price']) => (p === '' ? 'En sucursal' : typeof p === 'number' ? `$${MXN.format(p)}` : `$${p}`)
 
 // Retraso escalonado para la aparición de cada elemento (ver .reveal en index.css).
 export const stagger = (i: number) => ({ '--i': i }) as CSSProperties

@@ -1,6 +1,4 @@
-﻿export type Foto = { src: string; alt: string; w: number; h: number }
-
-export const logo = `${import.meta.env.BASE_URL}img/logo.webp`
+﻿export const logo = `${import.meta.env.BASE_URL}img/logo.webp`
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
 export const floating = { src: `${import.meta.env.BASE_URL}img/alitas-flotando.webp`, alt: 'Canasta de alitas en dos salsas' }
 
@@ -12,7 +10,7 @@ const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp`
 export const views: Record<string, View> = {
   Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', spots: [
     { x: 36.7, y: 63.2, label: 'Alitas bañadas en salsa' },
-    { x: 61.1, y: 53.9, label: 'Elige entre 8 salsas, de Naranja a Habanero' },
+    { x: 61.1, y: 53.9, label: 'Elige tu salsa, de suave a Habanero' },
   ] },
   Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', spots: [
     { x: 50, y: 60, label: 'Boneless en tu salsa' },
@@ -62,7 +60,7 @@ export const views: Record<string, View> = {
 // Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes cuadrados
 // de las fotos de estudio y de su Instagram. Sin foto = "Foto pendiente".
 // ?v: sube el número al cambiar una foto para que el navegador no muestre la anterior.
-const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=4`
+const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=5`
 const FOTOS: Record<string, string> = {
   'Paquete 1': foto('paquete-1'), 'Paquete 2': foto('paquete-2'), 'Paquete 3': foto('paquete-2'),
   'Paquete 4': foto('paquete-4'), 'Paquete 5': foto('paquete-4'), 'Paquete Boneless': foto('paquete-boneless'),
@@ -70,7 +68,7 @@ const FOTOS: Record<string, string> = {
   'Orden de papas': foto('orden-de-papas'), 'Papas con queso': foto('papas-con-queso'), 'Aros de cebolla': foto('aros-de-cebolla'),
   Chocoflan: foto('chocoflan'), Cheesecake: foto('cheesecake'), 'Pastel de zanahoria': foto('pastel-de-zanahoria'),
   'Pastel de chocolate': foto('pastel-de-chocolate'), Limonada: foto('limonada'), 'Té de la casa': foto('te-de-la-casa'),
-  Wings: foto('alitas'), Boneless: foto('boneless'), Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
+  Boneless: foto('boneless'), Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
   'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Paquete Kids': foto('kids'),
 }
 export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views[name]?.src
@@ -131,7 +129,7 @@ export const sides: Item[] = [
   { name: 'Papas con queso', price: 105 },
   { name: 'Aros de cebolla', price: '90 / 180', desc: '6 o 12 piezas' },
   { name: 'Dedos de queso', price: '115 / 230', desc: '6 o 12 piezas' },
-  { name: 'Chillin Corns', price: '', desc: 'Elotitos doraditos y crujientes, perfectos para dippear en tu salsa favorita. Solo en sucursal Hermosillo.', tag: 'Nuevo' },
+  { name: 'Chillin Corns', price: '', desc: 'Elotitos doraditos y crujientes, perfectos para dippear en tu salsa favorita. Solo en sucursal Granja y Kennedy.', tag: 'Nuevo' },
 ]
 
 export const postres: Item[] = [

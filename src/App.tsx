@@ -2,7 +2,7 @@
 import { floating, fotoDe, km, local, logo, masCercana, sucursales, views, type Item } from '@/menu'
 import { AddButton, CartProvider, PedirButton, conSalsa, opciones } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
-import { FOCUS, PRESS, Price, money, reduced, stagger } from '@/ui'
+import { FOCUS, PRESS, Price, reduced, stagger } from '@/ui'
 import { VerButton, VistaProvider } from '@/vista'
 
 const NAV = [
@@ -21,14 +21,14 @@ const FB = 'https://www.facebook.com/chillinwingsnogales'
 const TEL = 'tel:+526313145324'
 
 
-// Foto del producto; si aún no hay, un recuadro que lo dice (el nombre ya va junto a él).
+// Foto del producto; si aún no hay, un recuadro que lo dice. alt vacío: el nombre ya va junto a ella.
 function Thumb({ name, cover, className = '' }: { name: string; cover?: boolean; className?: string }) {
   const src = fotoDe(name)
-  if (src) return <img src={src} alt={name} loading="lazy" decoding="async" className={`shrink-0 ${cover ? 'object-cover' : 'object-contain'} ${className}`} />
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className={`shrink-0 ${cover ? 'object-cover' : 'object-contain'} ${className}`} />
   return (
-    <span className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-dashed border-cocoa/15 bg-paper text-center text-cocoa/45 ${className}`}>
+    <span className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-dashed border-cocoa/15 bg-paper text-center text-cocoa/70 ${className}`}>
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-      <span className="px-1 text-[0.6rem] font-bold uppercase leading-tight">Foto pendiente</span>
+      <span className="px-0.5 text-[0.6rem] font-bold uppercase leading-tight tracking-tight">Foto pendiente</span>
     </span>
   )
 }
@@ -36,7 +36,7 @@ function Thumb({ name, cover, className = '' }: { name: string; cover?: boolean;
 function Heading({ kicker, title, light }: { kicker: string; title: string; light?: boolean }) {
   return (
     <header className="reveal mb-8">
-      <p className={`font-script text-3xl ${light ? 'text-sun' : 'text-flame'}`}>{kicker}</p>
+      <p className={`font-script text-3xl ${light ? 'text-sun' : 'text-ember'}`}>{kicker}</p>
       <h2 className={`font-display text-5xl font-black uppercase leading-none tracking-tight sm:text-6xl ${light ? 'text-white' : 'text-cocoa'}`}>
         {title}
       </h2>
@@ -54,6 +54,11 @@ function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string
       {opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} salsa={salsa} />)}
     </div>
   )
+}
+
+// Botón(es) + de las listas cortas (bebidas, extras): nada si está "En sucursal"; con etiqueta si hay dos tamaños.
+function Agregar({ item }: { item: Item }) {
+  return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} />)
 }
 
 function Row({ item, i }: { item: Item; i: number }) {
@@ -140,8 +145,8 @@ function MenuSearch({ menu }: { menu: Menu }) {
 type Ubicacion = { lat: number; lng: number } | 'buscando' | 'negada' | null
 const fmtKm = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`)
 
-// Pide la ubicación cuando el cliente llega a la sección (no al abrir la página),
-// marca la sucursal más cercana y la muestra en el mapa.
+// Marca la sucursal más cercana y la muestra en el mapa. La ubicación se pide con el botón;
+// si el cliente ya la había permitido, se toma sola al llegar a la sección.
 function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const mapa = useRef<HTMLDivElement>(null)
@@ -166,10 +171,15 @@ function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ubicar() } }, { rootMargin: '200px' })
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      io.disconnect()
+      // Sin permiso previo no se pregunta de sorpresa al hacer scroll.
+      navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') ubicar() }, () => {})
+    }, { rootMargin: '200px' })
     io.observe(el)
     return () => io.disconnect()
-    // Se pide una sola vez, al llegar a la sección.
+    // Una sola vez, al llegar a la sección.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -253,10 +263,11 @@ function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
   )
 }
 
-function Section({ id, className = '', children }: { id: string; className?: string; children: ReactNode }) {
+// inner: para las secciones que van en media pantalla (Postres | Bebidas) y deben alinear con las demás.
+function Section({ id, className = '', inner = '', children }: { id: string; className?: string; inner?: string; children: ReactNode }) {
   return (
     <section id={id} className={`px-5 py-16 sm:py-20 ${className}`}>
-      <div className="mx-auto max-w-5xl">{children}</div>
+      <div className={`mx-auto max-w-5xl ${inner}`}>{children}</div>
     </section>
   )
 }
@@ -284,7 +295,8 @@ function useActiveSection(nav: React.RefObject<HTMLUListElement | null>) {
 }
 
 // Aparición al entrar en pantalla, una sola vez. Sin JS todo queda visible.
-function useReveal() {
+// Se vuelve a buscar cuando cambia el menú: un platillo nuevo en la hoja llega después y si no se quedaría invisible.
+function useReveal(menu: Menu) {
   useEffect(() => {
     document.documentElement.classList.add('js-reveal')
     const io = new IntersectionObserver(
@@ -295,9 +307,9 @@ function useReveal() {
       }),
       { rootMargin: '0px 0px -10% 0px' },
     )
-    document.querySelectorAll('.reveal').forEach((el) => io.observe(el))
+    document.querySelectorAll('.reveal:not(.is-in)').forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [])
+  }, [menu])
 }
 
 // La barra está pegada cuando el marcador justo encima de ella sale de la pantalla.
@@ -341,12 +353,12 @@ export default function App() {
   const active = useActiveSection(navRef)
   const stuck = useStuck(sentinelRef)
   const [cercana, setCercana] = useState<number | null>(null)
-  useReveal()
+  useReveal(menu)
 
   return (
-    <CartProvider salsas={salsas} cercana={cercana}>
+    <CartProvider menu={menu} cercana={cercana}>
     <VistaProvider menu={menu}>
-    <main className="bg-paper pb-24 font-display text-cocoa antialiased">
+    <main className="bg-paper text-cocoa">
       {/* HERO */}
       <section className="relative isolate overflow-hidden bg-cocoa text-white">
         <img src={local.src} alt={local.alt} fetchPriority="high" className="hero-photo absolute inset-0 -z-20 size-full object-cover object-[28%_35%]" />
@@ -478,9 +490,10 @@ export default function App() {
             <span>Más picante</span><span>Más suave</span>
           </div>
           <div className="heat-bar h-3 rounded-full bg-gradient-to-r from-ember via-flame to-gold" />
-          <ul className="mt-8 grid grid-cols-4 gap-x-3 gap-y-6 sm:grid-cols-8">
+          {/* Filas centradas: cuadra con las salsas que traiga la hoja (9 caben en una fila en escritorio, 3×3 en celular) */}
+          <ul className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-6 lg:gap-x-2">
             {salsas.map((s, i) => (
-              <li key={s.name} className="reveal flex flex-col items-center gap-2 text-center" style={stagger(i)}>
+              <li key={s.name} className="reveal flex w-20 flex-col items-center gap-2 text-center sm:w-24" style={stagger(i)}>
                 <Vasito name={s.name} color={s.color} />
                 <span className="text-xs font-extrabold uppercase leading-tight">{s.name}</span>
               </li>
@@ -490,7 +503,7 @@ export default function App() {
             {extras.map((e) => (
               <li key={e.name} className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3">
                 <span className="flex items-center gap-3 font-extrabold uppercase"><Vasito name={e.name} small /><span>{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
-                <span className="flex items-center gap-2"><Price value={e.price} /><AddButton name={e.name} opcion={{ label: '', price: Number(e.price) }} compact /></span>
+                <span className="flex items-center gap-2"><Price value={e.price} /><Agregar item={e} /></span>
               </li>
             ))}
           </ul>
@@ -503,24 +516,24 @@ export default function App() {
         <ul className="grid gap-x-10 md:grid-cols-2">{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} />)}</ul>
       </Section>
 
-      {/* POSTRES + BEBIDAS */}
+      {/* POSTRES + BEBIDAS: en escritorio cada una en media pantalla, alineadas con el resto */}
       <div className="grid md:grid-cols-2">
-        <Section id="postres">
+        <Section id="postres" inner="md:mr-0 md:max-w-[30.75rem]">
           <Heading kicker="el toque dulce" title="Postres" />
           <ul>{postres.map((p, i) => <Row key={p.name} item={p} i={i} />)}</ul>
         </Section>
-        <Section id="bebidas" className="bg-cocoa/[0.04]">
+        <Section id="bebidas" className="bg-cocoa/[0.04]" inner="md:ml-0 md:max-w-[30.75rem]">
           <Heading kicker="bien frías" title="Bebidas" />
           <ul>
               {bebidas.map((b, i) => (
                 <li key={b.name} style={stagger(i % 5)} className="reveal flex items-center justify-between gap-2 border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
                   <span className="flex min-w-0 items-center gap-3">
-                    <Thumb name={b.name} className="size-16 rounded-xl" />
+                    <Thumb name={b.name} className="size-[4.5rem] rounded-2xl" />
                     <span className="text-sm font-extrabold uppercase">{b.name}</span>
                   </span>
-                  <span className="flex items-center gap-2">
-                    <span className="font-black tabular-nums text-ember">{money(b.price)}</span>
-                    <AddButton name={b.name} opcion={{ label: '', price: Number(b.price) }} compact />
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Price value={b.price} />
+                    <Agregar item={b} />
                   </span>
                 </li>
               ))}
@@ -529,9 +542,10 @@ export default function App() {
       </div>
 
       <Sucursales onCercana={setCercana} />
+    </main>
 
-      {/* FOOTER */}
-      <footer className="bg-cocoa px-5 py-14 text-center text-white">
+      {/* FOOTER: el espacio de abajo deja libre la barra flotante del pedido */}
+      <footer className="bg-cocoa px-5 pb-28 pt-14 text-center text-white">
         <img src={logo} alt="Chillin Wings" width={320} height={320} loading="lazy" className="mx-auto size-32" />
         <p className="mx-auto mt-4 max-w-xs text-sm font-medium text-white/80">Llama a tu sucursal más cercana. Nogales, Sonora · desde 2010.</p>
         <a href={TEL} className={`mt-6 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-display text-lg font-extrabold tabular-nums text-ember hover:bg-paper ${PRESS} ${FOCUS}`}>
@@ -542,7 +556,6 @@ export default function App() {
           <a href={FB} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full bg-white/10 px-6 text-sm font-extrabold uppercase hover:bg-white/20 ${PRESS} ${FOCUS}`}>Facebook</a>
         </div>
       </footer>
-    </main>
     </VistaProvider>
     </CartProvider>
   )

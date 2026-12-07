@@ -40,7 +40,8 @@ export function parseCSV(text: string): string[][] {
 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase()
-const PRICE = /^\$?\s*(\d+)(\s*\/\s*\$?\s*\d+)?$/ // 90 o "90 / 180"
+// 90, "90 / 180" o con formato de moneda ("$1,050.00"), ya sin espacios ni comas.
+const PRICE = /^\$?(\d+(?:\.\d+)?)(?:\/\$?(\d+(?:\.\d+)?))?$/
 
 // Convierte las filas de la hoja en el menú. Las filas con datos inválidos se saltan;
 // si no queda nada útil devuelve null y la página se queda con el menú guardado.
@@ -63,9 +64,9 @@ export function toMenu(rows: string[][]): Menu | null {
       m.salsas.push({ name, color: palette[Math.min(m.salsas.length, palette.length - 1)] })
       continue
     }
-    const p = raw.match(PRICE)
+    const p = raw.replace(/[\s,]/g, '').match(PRICE)
     if (!p && raw) continue // precio vacío = "En sucursal"
-    const price = !p ? '' : p[2] ? raw.replace(/\$/g, '').replace(/\s*\/\s*/, ' / ') : Number(p[1])
+    const price = !p ? '' : p[2] ? `${Number(p[1])} / ${Number(p[2])}` : Number(p[1])
     if (sec === 'wings' || sec === 'boneless') {
       const [size, unit = ''] = name.split(/\s+/)
       if (typeof price === 'number') m[sec].push({ size, unit, price })
@@ -75,17 +76,25 @@ export function toMenu(rows: string[][]): Menu | null {
     const tag = T >= 0 ? r[T]?.trim() : ''
     m[sec].push({ name, price, ...(desc && { desc }), ...(tag && { tag }) })
   }
-  return m.paquetes.length || m.sides.length ? m : null
+  if (!m.paquetes.length && !m.sides.length) return null
+  // Sin salsas nadie podría pedir alitas (el pedido exige elegir una): se usan las guardadas.
+  return m.salsas.length ? m : { ...m, salsas: saved.salsas }
+}
+
+// La última hoja buena se guarda en el teléfono: la siguiente visita abre con esos precios sin esperar la red.
+const CACHE = 'chillin-menu-csv'
+const guardada = () => {
+  try { return toMenu(parseCSV(localStorage.getItem(CACHE) ?? '')) } catch { return null }
 }
 
 export function useMenu(): Menu {
-  const [menu, setMenu] = useState(FALLBACK)
+  const [menu, setMenu] = useState(() => guardada() ?? FALLBACK)
   useEffect(() => {
     if (!SHEET_CSV) return
     const ctrl = new AbortController()
     fetch(SHEET_CSV, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then((t) => { const m = toMenu(parseCSV(t)); if (m) setMenu(m) })
+      .then((t) => { const m = toMenu(parseCSV(t)); if (m) { setMenu(m); localStorage.setItem(CACHE, t) } })
       .catch(() => {}) // sin red o hoja caída: se queda el menú guardado
     return () => ctrl.abort()
   }, [])

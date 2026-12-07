@@ -1,5 +1,5 @@
 // Pedido para llevar: carrito guardado en el teléfono y envío por WhatsApp a la sucursal elegida.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { sucursales, WHATSAPP_GENERAL, type Item } from '@/menu'
 import type { Menu } from '@/sheet'
 import { FOCUS, ICON, PRESS, Svg, money } from '@/ui'
@@ -11,7 +11,7 @@ type Nueva = Omit<Linea, 'id' | 'qty'>
 // "90 / 180" con desc "6 o 12 piezas" → dos opciones; un número → una sola.
 export function opciones(item: Item): Opcion[] {
   if (typeof item.price === 'number') return [{ label: '', price: item.price }]
-  const precios = item.price.split('/').map((p) => Number(p.replace(/\D/g, ''))).filter((p) => p > 0)
+  const precios = item.price.split('/').map((p) => Number(p.replace(/[^\d.]/g, ''))).filter((p) => p > 0)
   const piezas = item.desc?.match(/(\d+)\s*o\s*(\d+)/)
   return precios.map((price, i) => ({ label: piezas?.[i + 1] ? `${piezas[i + 1]} pzas` : `Opción ${i + 1}`, price }))
 }
@@ -20,6 +20,14 @@ export function opciones(item: Item): Opcion[] {
 export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless/i.test(texto)
 
 export const total = (lineas: Linea[]) => lineas.reduce((t, l) => t + l.price * l.qty, 0)
+
+// Precio actual en el menú de una línea del pedido; undefined si ya no se vende o quedó "En sucursal".
+export function precioDe(menu: Menu, l: Pick<Linea, 'name' | 'opcion'>): number | undefined {
+  const tamanos = l.name === 'Wings' ? menu.wings : l.name === 'Boneless' ? menu.boneless : null
+  if (tamanos) return tamanos.find((t) => `${t.size} ${t.unit}` === l.opcion)?.price
+  const it = [...menu.paquetes, ...menu.extras, ...menu.sides, ...menu.postres, ...menu.bebidas].find((x) => x.name === l.name)
+  return it && opciones(it).find((o) => o.label === l.opcion)?.price
+}
 
 export type Datos = { sucursal: string; nombre: string; hora: string; notas: string }
 export function mensaje(lineas: Linea[], d: Datos) {
@@ -40,7 +48,7 @@ const GUARDADO = 'chillin-pedido'
 function cargar(): Linea[] {
   try {
     const v = JSON.parse(localStorage.getItem(GUARDADO) ?? '[]')
-    return Array.isArray(v) ? v.filter((l) => l && typeof l.name === 'string' && typeof l.price === 'number' && l.qty > 0) : []
+    return Array.isArray(v) ? v.filter((l) => l && typeof l.id === 'string' && typeof l.name === 'string' && typeof l.price === 'number' && l.qty > 0) : []
   } catch {
     return [] // dato dañado: se empieza un pedido nuevo
   }
@@ -61,21 +69,30 @@ export function useCart() {
   return c
 }
 
-export function CartProvider({ salsas, cercana, children }: { salsas: Menu['salsas']; cercana: number | null; children: ReactNode }) {
-  const [lineas, setLineas] = useState(cargar)
+const mismo = (n: Nueva) => (l: Linea) => l.name === n.name && l.opcion === n.opcion && l.salsa === n.salsa
+
+export function CartProvider({ menu, cercana, children }: { menu: Menu; cercana: number | null; children: ReactNode }) {
+  const [guardadas, setLineas] = useState(cargar)
   const [aviso, setAviso] = useState('')
   const sheet = useRef<HTMLDialogElement>(null)
-  useEffect(() => { localStorage.setItem(GUARDADO, JSON.stringify(lineas)) }, [lineas])
+  useEffect(() => { localStorage.setItem(GUARDADO, JSON.stringify(guardadas)) }, [guardadas])
+  // El precio sale del menú de hoy: un pedido guardado antes de un cambio en la hoja no se queda con el viejo.
+  const lineas = useMemo(
+    () => guardadas.map((l) => { const p = precioDe(menu, l); return p === undefined || p === l.price ? l : { ...l, price: p } }),
+    [guardadas, menu],
+  )
 
   const cart: Cart = {
     lineas,
-    salsas,
+    salsas: menu.salsas,
     agregar: (n, qty = 1) => {
       setLineas((ls) => {
-        const igual = ls.find((l) => l.name === n.name && l.opcion === n.opcion && l.salsa === n.salsa)
+        const igual = ls.find(mismo(n))
         return igual ? ls.map((l) => (l === igual ? { ...l, qty: l.qty + qty } : l)) : [...ls, { ...n, qty, id: crypto.randomUUID() }]
       })
-      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''} a tu pedido.`)
+      // Lleva la cantidad para que el lector de pantalla lo anuncie también al agregar otro igual.
+      const ya = lineas.find(mismo(n))?.qty ?? 0
+      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}. Llevas ${ya + qty} en tu pedido.`)
     },
     cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c } : l)).filter((l) => l.qty > 0)),
     vaciar: () => setLineas([]),
@@ -172,7 +189,7 @@ function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | 
             </button>
           )}
           <div className="flex-1">
-            <p className="font-script text-2xl leading-none text-flame">pa' llevar</p>
+            <p className="font-script text-2xl leading-none text-ember">pa' llevar</p>
             <h2 className="text-2xl font-black uppercase leading-tight">{paso === 2 ? '¿Dónde y a nombre de quién?' : 'Tu pedido'}</h2>
           </div>
           <button type="button" onClick={close} aria-label="Cerrar" className={`grid size-11 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>

@@ -27,6 +27,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm test # precios de la hoja y pedido por WhatsApp: si fallan, no se publica
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

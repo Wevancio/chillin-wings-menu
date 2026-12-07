@@ -1,0 +1,61 @@
+// Lo que mueve dinero: precios que llegan de la hoja y el pedido que se manda por WhatsApp.
+import { expect, test } from 'vitest'
+import { mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
+import { FALLBACK, parseCSV, toMenu } from '@/sheet'
+
+const CSV = [
+  'Sección,Nombre,Precio,Descripción,Etiqueta,Visible',
+  'Paquetes,Paquete 1,370,"12 alitas, 6 aros, orden de papas.",,sí',
+  'Paquetes,Paquete 3,"$1,050.00",,Para compartir,sí', // columna con formato de moneda
+  'Wings,6 pzas,115,,,sí',
+  'Sides,Aros de cebolla,90 / 180,6 o 12 piezas,,sí',
+  'Sides,Chillin Corns,,Solo en una sucursal.,Nuevo,sí', // sin precio = "En sucursal"
+  'Sides,Oculto,50,,,no',
+  'Sides,Precio roto,abc,,,sí',
+  'Promos,Sección desconocida,10,,,sí',
+  'Bebidas,Limonada,$37,,,sí',
+].join('\r\n')
+
+test('lee la hoja: comas entre comillas, moneda, dos tamaños, sin precio y ocultos', () => {
+  const m = toMenu(parseCSV(CSV))!
+  expect(m.paquetes).toEqual([
+    { name: 'Paquete 1', price: 370, desc: '12 alitas, 6 aros, orden de papas.' },
+    { name: 'Paquete 3', price: 1050, tag: 'Para compartir' },
+  ])
+  expect(m.wings).toEqual([{ size: '6', unit: 'pzas', price: 115 }])
+  expect(m.sides.map((s) => [s.name, s.price])).toEqual([['Aros de cebolla', '90 / 180'], ['Chillin Corns', '']])
+  expect(m.bebidas).toEqual([{ name: 'Limonada', price: 37 }])
+  // La hoja no trae salsas: se usan las guardadas para que se pueda pedir alitas.
+  expect(m.salsas).toEqual(FALLBACK.salsas)
+})
+
+test('una hoja sin columnas conocidas no reemplaza el menú', () => {
+  expect(toMenu(parseCSV('a,b\n1,2'))).toBeNull()
+  expect(toMenu(parseCSV(''))).toBeNull()
+})
+
+test('opciones: dos tamaños con su etiqueta; "En sucursal" no se puede agregar', () => {
+  expect(opciones({ name: 'Aros', price: '90 / 180', desc: '6 o 12 piezas' })).toEqual([
+    { label: '6 pzas', price: 90 },
+    { label: '12 pzas', price: 180 },
+  ])
+  expect(opciones({ name: 'Corns', price: '' })).toEqual([])
+})
+
+test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
+  const menu = toMenu(parseCSV(CSV))!
+  expect(precioDe(menu, { name: 'Wings', opcion: '6 pzas' })).toBe(115)
+  expect(precioDe(menu, { name: 'Aros de cebolla', opcion: '12 pzas' })).toBe(180)
+  expect(precioDe(menu, { name: 'Chillin Corns', opcion: '' })).toBeUndefined()
+
+  const lineas: Linea[] = [
+    { id: '1', name: 'Paquete 3', opcion: '', price: 1050, qty: 2, salsa: '', conSalsa: false },
+    { id: '2', name: 'Wings', opcion: '6 pzas', price: 115, qty: 1, salsa: 'BBQ', conSalsa: true },
+  ]
+  expect(total(lineas)).toBe(2215)
+  const texto = mensaje(lineas, { sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '' })
+  expect(texto).toContain('• 2 × Paquete 3: $2,100')
+  expect(texto).toContain('• 1 × Wings 6 pzas (salsa BBQ): $115')
+  expect(texto).toContain('Total: $2,215')
+  expect(texto).toContain('Recoger: Lo antes posible')
+})

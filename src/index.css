@@ -20,7 +20,8 @@
 }
 
 html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
-body { margin: 0; background: var(--color-paper); }
+/* Montserrat en todo, también en lo que vive fuera de <main> (pie, barra del pedido) */
+body { margin: 0; background: var(--color-paper); font-family: var(--font-display); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 
 /* Sombra de la barra fija: aparece solo cuando ya está pegada arriba */
 .stuck-shadow { box-shadow: 0 6px 16px -8px rgb(61 11 11 / 0.35); opacity: 0; transition: opacity 200ms var(--ease-snap); }

@@ -11,11 +11,13 @@ const VistaCtx = createContext<(name: string) => void>(() => {})
 
 export function VistaProvider({ menu, children }: { menu: Menu; children: ReactNode }) {
   const [i, setI] = useState<number | null>(null)
+  // Con qué flecha se llegó: ese botón recibe el foco en el producto nuevo y el teclado no se pierde.
+  const [dir, setDir] = useState(0)
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { if (i !== null && !ref.current?.open) ref.current?.showModal() }, [i])
-  const ir = (d: number) => setI((x) => (x === null ? x : (x + d + NOMBRES.length) % NOMBRES.length))
+  const ir = (d: number) => { setDir(d); setI((x) => (x === null ? x : (x + d + NOMBRES.length) % NOMBRES.length)) }
   return (
-    <VistaCtx.Provider value={(name) => setI(NOMBRES.indexOf(name))}>
+    <VistaCtx.Provider value={(name) => { setDir(0); setI(NOMBRES.indexOf(name)) }}>
       {children}
       <dialog
         ref={ref}
@@ -29,7 +31,7 @@ export function VistaProvider({ menu, children }: { menu: Menu; children: ReactN
         }}
         className="product-view m-0 h-dvh max-h-none w-full max-w-none bg-white p-0 font-display text-cocoa shadow-2xl sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100%-2rem))] sm:rounded-[2rem]"
       >
-        {i !== null && <Escena key={i} name={NOMBRES[i]} pos={i} menu={menu} ir={ir} cerrar={() => ref.current?.close()} />}
+        {i !== null && <Escena key={i} name={NOMBRES[i]} pos={i} dir={dir} menu={menu} ir={ir} cerrar={() => ref.current?.close()} />}
       </dialog>
     </VistaCtx.Provider>
   )
@@ -42,7 +44,7 @@ export function VerButton({ name, light }: { name: string; light?: boolean }) {
     <button
       type="button"
       onClick={() => ver(name)}
-      className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-white/15 text-white ring-1 ring-white/40 hover:bg-white/25' : 'bg-cocoa/[0.06] text-ember hover:bg-cocoa/10'}`}
+      className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-cocoa/25 text-white ring-1 ring-white/40 hover:bg-cocoa/40' :'text-ember ring-1 ring-ember/35 hover:ring-2 hover:ring-ember'}`}
     >
       <Svg d={ICON.eye} />
       Ver qué lleva
@@ -61,7 +63,7 @@ function pedirDe(name: string, menu: Menu): { kicker: string; desc?: string; ops
 
 const BTN_ICON = `grid size-11 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`
 
-function Escena({ name, pos, menu, ir, cerrar }: { name: string; pos: number; menu: Menu; ir: (d: number) => void; cerrar: () => void }) {
+function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: number; dir: number; menu: Menu; ir: (d: number) => void; cerrar: () => void }) {
   const v = views[name]
   const { kicker, desc, ops } = pedirDe(name, menu)
   const lleva = conSalsa(`${name} ${desc ?? ''}`)
@@ -88,9 +90,9 @@ function Escena({ name, pos, menu, ir, cerrar }: { name: string; pos: number; me
   return (
     <div className="grid h-full grid-rows-[auto_1fr] sm:block">
       <header className="flex items-center gap-2 px-4 py-3 sm:absolute sm:inset-x-0 sm:top-0 sm:z-10">
-        <button type="button" onClick={() => ir(-1)} aria-label="Producto anterior" className={BTN_ICON}><Svg d={ICON.prev} className="size-5" /></button>
+        <button type="button" onClick={() => ir(-1)} autoFocus={dir < 0} aria-label="Producto anterior" className={BTN_ICON}><Svg d={ICON.prev} className="size-5" /></button>
         <span className="w-12 text-center text-sm font-bold tabular-nums text-cocoa/60">{pos + 1} / {NOMBRES.length}</span>
-        <button type="button" onClick={() => ir(1)} aria-label="Producto siguiente" className={BTN_ICON}><Svg d={ICON.next} className="size-5" /></button>
+        <button type="button" onClick={() => ir(1)} autoFocus={dir > 0} aria-label="Producto siguiente" className={BTN_ICON}><Svg d={ICON.next} className="size-5" /></button>
         <button type="button" onClick={() => { setOn(null); setRun((r) => r + 1) }} aria-label="Volver a armar el plato" className={`${BTN_ICON} ml-auto`}><Svg d={ICON.replay} className="size-5" /></button>
         <button type="button" onClick={cerrar} aria-label="Cerrar" className={BTN_ICON}><Svg d={ICON.close} className="size-5" /></button>
       </header>
@@ -139,7 +141,7 @@ function Escena({ name, pos, menu, ir, cerrar }: { name: string; pos: number; me
 
         <div className="flex flex-col gap-5 p-5 sm:p-8 sm:pt-20">
           <div>
-            {kicker && <p className="font-script text-2xl leading-none text-flame">{kicker}</p>}
+            {kicker && <p className="font-script text-2xl leading-none text-ember">{kicker}</p>}
             <h2 className="text-4xl font-black uppercase leading-none">{name}</h2>
             {desc && <p className="mt-2 text-sm font-medium text-cocoa/70">{desc}</p>}
           </div>
@@ -181,10 +183,11 @@ function Escena({ name, pos, menu, ir, cerrar }: { name: string; pos: number; me
                 <fieldset>
                   <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Tu salsa</legend>
                   <div className="flex flex-wrap gap-1.5">
-                    {menu.salsas.map((x, k) => (
+                    {/* El color va en un punto: el texto queda legible sobre cualquier salsa */}
+                    {menu.salsas.map((x) => (
                       <button key={x.name} type="button" aria-pressed={salsa === x.name} onClick={() => setSalsa(salsa === x.name ? '' : x.name)}
-                        className={`min-h-11 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS} ${k < 2 ? 'text-white' : 'text-cocoa'} ${salsa === x.name ? 'ring-4 ring-cocoa' : 'opacity-80 hover:opacity-100'}`}
-                        style={{ backgroundColor: x.color }}>
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS} ${salsa === x.name ? 'bg-cocoa text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}>
+                        <span aria-hidden="true" className="size-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: x.color }} />
                         {x.name}
                       </button>
                     ))}
