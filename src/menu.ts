@@ -6,10 +6,8 @@ const m1 = `${import.meta.env.BASE_URL}img/menu-1.webp`
 const m2 = `${import.meta.env.BASE_URL}img/menu-2.webp`
 
 export const photos = {
-  wings: { src: m2, box: [0.3, 0.13, 0.945, 0.415], alt: 'Canasta de alitas bañadas en salsa con zanahoria, apio y ranch' },
   combo: { src: m1, box: [0.43, 0.13, 0.87, 0.295], alt: 'Boneless, dedos de queso, apio, zanahoria y papas en canasta' },
   panchas: { src: m1, box: [0.52, 0.28, 0.99, 0.565], alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
-  platter: { src: m2, box: [0.43, 0.84, 0.945, 1], alt: 'Charola con alitas, boneless, papas, aros de cebolla y dedos de queso' },
   salad: { src: m2, box: [0.786, 0.495, 1, 0.7], alt: 'Ensalada con boneless, jamón, piña y queso' },
   dedos: { src: m2, box: [0.595, 0.685, 0.94, 0.845], alt: 'Dedos de queso con ranch' },
   cakes: { src: m1, box: [0.05, 0.735, 0.4, 0.905], alt: 'Pastel de zanahoria y pastel de chocolate' },
@@ -17,6 +15,7 @@ export const photos = {
 } satisfies Record<string, Crop>
 
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
+export const floating = { src: `${import.meta.env.BASE_URL}img/alitas-flotando.webp`, alt: 'Canasta de alitas en dos salsas' }
 
 // Vista de producto: foto de estudio con puntos (x, y en % de la foto) que dicen lo que lleva.
 // shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.

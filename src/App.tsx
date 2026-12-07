@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { local, photos, views, type Crop, type Item } from '@/menu'
+import { floating, local, photos, views, type Crop, type Item } from '@/menu'
 import { useMenu, type Menu } from '@/sheet'
 
 const NAV = [
@@ -389,7 +389,14 @@ export default function App() {
             <ProductView name="Boneless" light />
           </div>
           <div className="reveal">
-            <Photo crop={photos.platter} className="rounded-[2rem] shadow-2xl shadow-ember/50 ring-8 ring-white/90" />
+            {/* Recorte sin fondo: flota con su propia sombra, sin marco */}
+            <img
+              src={floating.src}
+              alt={floating.alt}
+              loading="lazy"
+              decoding="async"
+              className="w-full animate-float drop-shadow-[0_28px_28px_rgb(61_11_11/0.55)] motion-reduce:animate-none"
+            />
           </div>
         </div>
       </Section>
