@@ -64,8 +64,8 @@ export function toMenu(rows: string[][]): Menu | null {
       continue
     }
     const p = raw.match(PRICE)
-    if (!p) continue
-    const price = p[2] ? raw.replace(/\$/g, '').replace(/\s*\/\s*/, ' / ') : Number(p[1])
+    if (!p && raw) continue // precio vacío = "En sucursal"
+    const price = !p ? '' : p[2] ? raw.replace(/\$/g, '').replace(/\s*\/\s*/, ' / ') : Number(p[1])
     if (sec === 'wings' || sec === 'boneless') {
       const [size, unit = ''] = name.split(/\s+/)
       if (typeof price === 'number') m[sec].push({ size, unit, price })

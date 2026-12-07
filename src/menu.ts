@@ -1,16 +1,4 @@
-﻿// combo, panchas, salad y dedos: fotos de estudio de su Instagram; cakes y drink: recortes de la carta impresa.
-// Todas mejoradas con Magnific. w/h evitan saltos al cargar.
-export type Foto = { src: string; alt: string; w: number; h: number }
-const carta = (f: string) => `${import.meta.env.BASE_URL}img/carta/${f}.webp`
-
-export const photos = {
-  combo: { src: carta('combo'), w: 1200, h: 700, alt: 'Charola con alitas, boneless, dedos de queso, aros de cebolla, papas, zanahoria y apio' },
-  panchas: { src: carta('panchas'), w: 1200, h: 960, alt: 'Panchas: papas con queso, ranch, tocino y boneless en salsa' },
-  salad: { src: carta('salad'), w: 1200, h: 1000, alt: 'Ensalada con boneless en salsa y ranch' },
-  dedos: { src: carta('dedos'), w: 1200, h: 1200, alt: 'Dedos de queso y aros de cebolla con ranch' },
-  cakes: { src: carta('cakes'), w: 1200, h: 754, alt: 'Pastel de zanahoria y pastel de chocolate' },
-  drink: { src: carta('drink'), w: 1200, h: 1629, alt: 'Vaso de té de la casa con hielo' },
-} satisfies Record<string, Foto>
+﻿export type Foto = { src: string; alt: string; w: number; h: number }
 
 export const logo = `${import.meta.env.BASE_URL}img/logo.webp`
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
@@ -71,6 +59,23 @@ export const views: Record<string, View> = {
   ] },
 }
 
+// Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes cuadrados
+// de las fotos de estudio y de su Instagram. Sin foto = "Foto pendiente".
+// ?v: sube el número al cambiar una foto para que el navegador no muestre la anterior.
+const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=4`
+const FOTOS: Record<string, string> = {
+  'Paquete 1': foto('paquete-1'), 'Paquete 2': foto('paquete-2'), 'Paquete 3': foto('paquete-2'),
+  'Paquete 4': foto('paquete-4'), 'Paquete 5': foto('paquete-4'), 'Paquete Boneless': foto('paquete-boneless'),
+  'Panchas Familiares': foto('panchas-familiares'), Sampler: foto('sampler'), 'Chillin Corns': foto('chillin-corns'),
+  'Orden de papas': foto('orden-de-papas'), 'Papas con queso': foto('papas-con-queso'), 'Aros de cebolla': foto('aros-de-cebolla'),
+  Chocoflan: foto('chocoflan'), Cheesecake: foto('cheesecake'), 'Pastel de zanahoria': foto('pastel-de-zanahoria'),
+  'Pastel de chocolate': foto('pastel-de-chocolate'), Limonada: foto('limonada'), 'Té de la casa': foto('te-de-la-casa'),
+  Wings: foto('alitas'), Boneless: foto('boneless'), Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
+  'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Paquete Kids': foto('kids'),
+}
+export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views[name]?.src
+
+// price '' = aún sin precio: se muestra "En sucursal" y no se puede agregar al pedido.
 export type Item = { name: string; price: number | string; desc?: string; tag?: string }
 
 export const paquetes: Item[] = [
@@ -107,6 +112,7 @@ export const salsas = [
   { name: 'Chipotle', color: '#f78a24' },
   { name: 'BBQ', color: '#fba62a' },
   { name: 'Naranja', color: '#ffc12f' },
+  { name: 'Lemon Pepper', color: '#e6d36a' },
 ]
 
 export const extras: Item[] = [
@@ -125,6 +131,7 @@ export const sides: Item[] = [
   { name: 'Papas con queso', price: 105 },
   { name: 'Aros de cebolla', price: '90 / 180', desc: '6 o 12 piezas' },
   { name: 'Dedos de queso', price: '115 / 230', desc: '6 o 12 piezas' },
+  { name: 'Chillin Corns', price: '', desc: 'Elotitos doraditos y crujientes, perfectos para dippear en tu salsa favorita. Solo en sucursal Hermosillo.', tag: 'Nuevo' },
 ]
 
 export const postres: Item[] = [
@@ -147,13 +154,14 @@ export const bebidas: Item[] = [
 ]
 
 // Coordenadas tomadas de la ficha de cada sucursal en Google Maps.
+// tel: número para Llamar cuando no es el mismo del WhatsApp (Hermosillo: WhatsApp 631 198 5510, publicación de jun 2026).
 // mapa: qué buscar en el mapa cuando "Chillin Wings, <dirección>" no da con la sucursal.
 // whatsapp: número que recibe los pedidos para llevar (y el de Llamar), con 52 al inicio.
 // Tomados de sus publicaciones de Instagram ("Conoce nuestras sucursales" y "Horarios").
 // Vacío = los pedidos llegan a WHATSAPP_GENERAL.
-export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; whatsapp: string; mapa?: string }
+export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; whatsapp: string; tel?: string; mapa?: string }
 export const sucursales: Sucursal[] = [
-  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, whatsapp: '526313145324' },
+  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, whatsapp: '526311985510', tel: '526313145324' },
   { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, whatsapp: '526311629142' },
   { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, whatsapp: '526311588287' },
   // Sin ficha propia en Google Maps: coordenadas del Coliseo Taurino; horario y teléfono de su publicación de feb 2024.

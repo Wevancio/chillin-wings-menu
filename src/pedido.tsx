@@ -103,7 +103,7 @@ export function AddButton({ name, opcion, salsa = false, light, compact }: { nam
       type="button"
       onClick={() => { agregar({ name, opcion: opcion.label, price: opcion.price, salsa: '', conSalsa: salsa }); setOk(true) }}
       aria-label={`Agregar ${name}${opcion.label ? ` ${opcion.label}` : ''} al pedido`}
-      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold uppercase ${compact ? 'size-11 shrink-0' : 'px-4'} ${PRESS} ${FOCUS} ${
+      className={`inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-sm font-extrabold uppercase ${compact ? 'size-11 shrink-0' : 'px-4'} ${PRESS} ${FOCUS} ${
         ok ? 'bg-cocoa text-white' : light ? 'bg-white text-ember hover:bg-paper' : 'bg-ember text-white hover:bg-flame'
       }`}
     >

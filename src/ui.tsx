@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'react'
 import type { Item } from '@/menu'
 
-export const money = (p: Item['price']) => `$${p}`
+export const money = (p: Item['price']) => (p === '' ? 'En sucursal' : `$${p}`)
 
 // Retraso escalonado para la aparición de cada elemento (ver .reveal en index.css).
 export const stagger = (i: number) => ({ '--i': i }) as CSSProperties

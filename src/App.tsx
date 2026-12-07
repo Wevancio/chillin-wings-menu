@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { floating, km, local, logo, masCercana, photos, sucursales, type Foto, type Item } from '@/menu'
+import { floating, fotoDe, km, local, logo, masCercana, sucursales, views, type Item } from '@/menu'
 import { AddButton, CartProvider, PedirButton, conSalsa, opciones } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
 import { FOCUS, PRESS, Price, money, reduced, stagger } from '@/ui'
@@ -21,8 +21,16 @@ const FB = 'https://www.facebook.com/chillinwingsnogales'
 const TEL = 'tel:+526313145324'
 
 
-function Photo({ crop, className = '' }: { crop: Foto; className?: string }) {
-  return <img src={crop.src} alt={crop.alt} width={crop.w} height={crop.h} loading="lazy" decoding="async" className={`block h-auto w-full ${className}`} />
+// Foto del producto; si aún no hay, un recuadro que lo dice (el nombre ya va junto a él).
+function Thumb({ name, cover, className = '' }: { name: string; cover?: boolean; className?: string }) {
+  const src = fotoDe(name)
+  if (src) return <img src={src} alt={name} loading="lazy" decoding="async" className={`shrink-0 ${cover ? 'object-cover' : 'object-contain'} ${className}`} />
+  return (
+    <span className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-dashed border-cocoa/15 bg-paper text-center text-cocoa/45 ${className}`}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+      <span className="px-1 text-[0.6rem] font-bold uppercase leading-tight">Foto pendiente</span>
+    </span>
+  )
 }
 
 function Heading({ kicker, title, light }: { kicker: string; title: string; light?: boolean }) {
@@ -37,10 +45,11 @@ function Heading({ kicker, title, light }: { kicker: string; title: string; ligh
 }
 
 // Ver qué lleva (si tiene vista) + un botón de agregar por cada tamaño.
-function Acciones({ item }: { item: Item }) {
+function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string }) {
   const salsa = conSalsa(`${item.name} ${item.desc ?? ''}`)
+  if (!views[item.name] && !opciones(item).length) return null
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className={`flex flex-wrap gap-2 ${className}`}>
       <VerButton name={item.name} />
       {opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} salsa={salsa} />)}
     </div>
@@ -48,17 +57,23 @@ function Acciones({ item }: { item: Item }) {
 }
 
 function Row({ item, i }: { item: Item; i: number }) {
+  // Un solo botón cabe junto al texto; dos o más bajan a todo lo ancho en filas angostas.
+  const uno = (views[item.name] ? 1 : 0) + opciones(item).length <= 1
   return (
-    <li className="reveal flex items-start gap-3 border-b border-dashed border-cocoa/15 py-4 last:border-0" style={stagger(i)}>
-      <div className="min-w-0 flex-1">
-        <p className="font-display text-lg font-extrabold uppercase text-cocoa">
-          {item.name}
-          {item.tag && <span className="ml-2 rounded-full bg-gold px-2 py-0.5 align-middle text-[0.65rem] font-bold text-cocoa">{item.tag}</span>}
-        </p>
-        {item.desc && <p className="mt-1 text-sm font-medium text-cocoa/70">{item.desc}</p>}
-        <Acciones item={item} />
+    // @container: los botones se acomodan según el ancho de la fila, no de la pantalla (Sides va en 2 columnas).
+    <li className="reveal @container border-b border-dashed border-cocoa/15 py-5 last:border-0" style={stagger(i)}>
+      <div className="grid grid-cols-[4.5rem_1fr] items-start gap-x-4 gap-y-3 @md:grid-cols-[6rem_1fr]">
+        <Thumb name={item.name} className={`size-[4.5rem] rounded-2xl @md:size-24 ${uno ? 'row-span-2' : '@md:row-span-2'}`} />
+        <div className="min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="min-w-0 font-display text-lg font-extrabold uppercase leading-tight text-cocoa">{item.name}</h3>
+            <Price value={item.price} />
+          </div>
+          {item.tag && <span className="mt-1.5 inline-block whitespace-nowrap rounded-full bg-gold px-2 py-0.5 text-[0.65rem] font-bold uppercase text-cocoa">{item.tag}</span>}
+          {item.desc && <p className="mt-1 text-sm font-medium text-cocoa/70">{item.desc}</p>}
+        </div>
+        <Acciones item={item} className={uno ? 'col-start-2' : 'col-span-2 @md:col-span-1 @md:col-start-2'} />
       </div>
-      <Price value={item.price} />
     </li>
   )
 }
@@ -203,7 +218,7 @@ function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
                       Ver en el mapa
                     </button>
                     {b.whatsapp && (
-                      <a href={`tel:+${b.whatsapp}`} className={`inline-flex min-h-11 items-center rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase text-cocoa hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+                      <a href={`tel:+${b.tel ?? b.whatsapp}`} className={`inline-flex min-h-11 items-center rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase text-cocoa hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
                         Llamar
                       </a>
                     )}
@@ -299,8 +314,8 @@ function useStuck(sentinel: React.RefObject<HTMLDivElement | null>) {
 
 // Vasitos recortados de la historia "Elige tu favorita" (public/img/salsas). La primera palabra
 // del nombre manda: "Mango Habanero" es mango. Sin foto (ej. Naranja) se dibuja un vasito del color de picor.
-const VASOS = ['chillin', 'habanero', 'mango', 'pina', 'tamarindo', 'chipotle', 'bbq', 'ranch', 'queso']
-const ARCHIVO: Record<string, string> = { mango: 'mango-habanero', pina: 'pina-habanero' }
+const VASOS = ['salsa', 'chillin', 'habanero', 'mango', 'pina', 'tamarindo', 'chipotle', 'bbq', 'ranch', 'queso']
+const ARCHIVO: Record<string, string> = { salsa: 'chillin', mango: 'mango-habanero', pina: 'pina-habanero' }
 const vaso = (name: string) => {
   const k = fold(name).split(' ')[0]
   return VASOS.includes(k) ? `${import.meta.env.BASE_URL}img/salsas/${ARCHIVO[k] ?? k}.webp` : undefined
@@ -386,18 +401,15 @@ export default function App() {
       {/* PAQUETES */}
       <Section id="paquetes">
         <Heading kicker="pa' compartir" title="Paquetes" />
-        {/* Foto fija a la izquierda y tarjetas en dos columnas: sin huecos en la cuadrícula */}
-        <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
-          <div className="reveal lg:sticky lg:top-20">
-            <Photo crop={photos.combo} className="rounded-3xl" />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {paquetes.map((p, i) => (
             <article
               key={p.name}
-              style={stagger(i % 2)}
-              className={`reveal flex flex-col ${i === paquetes.length - 1 && i % 2 === 0 ? 'sm:col-span-2' : ''} rounded-3xl bg-white p-5 shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0`}
+              style={stagger(i % 3)}
+              className="reveal flex flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0"
             >
+              <Thumb name={p.name} cover className="aspect-[16/9] w-full sm:aspect-[4/3]" />
+              <div className="flex flex-1 flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-black uppercase leading-tight">{p.name}</h3>
                 <Price value={p.price} />
@@ -405,9 +417,9 @@ export default function App() {
               <p className="mt-2 flex-1 text-sm font-medium text-cocoa/70">{p.desc}</p>
               <Acciones item={p} />
               {p.tag && <span className="mt-4 w-fit rounded-full bg-gold/25 px-3 py-1 text-xs font-bold uppercase text-cocoa">{p.tag}</span>}
+              </div>
             </article>
           ))}
-          </div>
         </div>
       </Section>
 
@@ -428,7 +440,10 @@ export default function App() {
               ))}
             </div>
             <div className="mt-4"><VerButton name="Wings" light /></div>
-            <h3 className="reveal mt-10 text-3xl font-black uppercase">Boneless</h3>
+            <h3 className="reveal mt-10 flex items-center gap-4 text-3xl font-black uppercase">
+              <Thumb name="Boneless" className="size-20 rounded-2xl" />
+              Boneless
+            </h3>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {boneless.map((b, i) => (
                 <div key={b.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
@@ -485,39 +500,31 @@ export default function App() {
       {/* SIDES */}
       <Section id="sides" className="bg-white">
         <Heading kicker="pa' acompañar" title="Sides" />
-        <div className="grid gap-10 md:grid-cols-[1fr_0.8fr]">
-          <ul>{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} />)}</ul>
-          <div className="grid grid-cols-2 content-start gap-3 md:sticky md:top-20">
-            <div className="reveal col-span-2"><Photo crop={photos.panchas} className="rounded-3xl" /></div>
-            <div className="reveal" style={stagger(1)}><Photo crop={photos.salad} className="rounded-3xl" /></div>
-            <div className="reveal" style={stagger(2)}><Photo crop={photos.dedos} className="rounded-3xl" /></div>
-          </div>
-        </div>
+        <ul className="grid gap-x-10 md:grid-cols-2">{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} />)}</ul>
       </Section>
 
       {/* POSTRES + BEBIDAS */}
       <div className="grid md:grid-cols-2">
         <Section id="postres">
           <Heading kicker="el toque dulce" title="Postres" />
-          <div className="reveal mb-4"><Photo crop={photos.cakes} className="rounded-3xl" /></div>
           <ul>{postres.map((p, i) => <Row key={p.name} item={p} i={i} />)}</ul>
         </Section>
         <Section id="bebidas" className="bg-cocoa/[0.04]">
           <Heading kicker="bien frías" title="Bebidas" />
-          <div className="grid grid-cols-[0.8fr_1.2fr] items-start gap-4">
-            <div className="reveal"><Photo crop={photos.drink} className="rounded-3xl" /></div>
-            <ul>
+          <ul>
               {bebidas.map((b, i) => (
                 <li key={b.name} style={stagger(i % 5)} className="reveal flex items-center justify-between gap-2 border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
-                  <span className="text-sm font-extrabold uppercase">{b.name}</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Thumb name={b.name} className="size-16 rounded-xl" />
+                    <span className="text-sm font-extrabold uppercase">{b.name}</span>
+                  </span>
                   <span className="flex items-center gap-2">
                     <span className="font-black tabular-nums text-ember">{money(b.price)}</span>
                     <AddButton name={b.name} opcion={{ label: '', price: Number(b.price) }} compact />
                   </span>
                 </li>
               ))}
-            </ul>
-          </div>
+          </ul>
         </Section>
       </div>
 
