@@ -27,13 +27,28 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
 .stuck-shadow { box-shadow: 0 6px 16px -8px rgb(61 11 11 / 0.35); opacity: 0; transition: opacity 200ms var(--ease-snap); }
 [data-stuck] .stuck-shadow { opacity: 1; }
 
+/* Barra de categorías: no se ve sobre la portada. Al quedar pegada arriba baja y sus botones entran en
+   cascada; con el foco del teclado también aparece. Solo se esconde si el JS la va a mostrar (.js-reveal). */
+.js-reveal .cat-nav { translate: 0 -100%; opacity: 0; pointer-events: none; transition: translate 450ms var(--ease-snap), opacity 250ms var(--ease-snap); }
+.js-reveal .cat-nav li { opacity: 0; translate: 0 -10px; transition: opacity 300ms var(--ease-snap), translate 300ms var(--ease-snap); }
+.js-reveal .cat-nav:is([data-stuck], :focus-within) { translate: none; opacity: 1; pointer-events: auto; }
+.js-reveal .cat-nav:is([data-stuck], :focus-within) li { opacity: 1; translate: none; transition-delay: calc(120ms + var(--i, 0) * 40ms); }
+
 /* Entrada de la portada: una vez por visita, escalonada */
 @keyframes hero-in { from { opacity: 0; translate: 0 16px; } }
 .hero-in { animation: hero-in 600ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
 
-/* Aparición al entrar en pantalla; solo se oculta si el JS la activó */
-.js-reveal .reveal { opacity: 0; translate: 0 14px; transition: opacity 500ms var(--ease-snap), translate 500ms var(--ease-snap); transition-delay: calc(var(--i, 0) * 50ms); }
-.js-reveal .reveal.is-in { opacity: 1; translate: 0 0; }
+/* Aparición al entrar en pantalla, una tras otra: sube y se agranda un poco; los títulos (.reveal-side) entran
+   desde la izquierda. Solo se oculta si el JS la activó. Al terminar no deja nada puesto, así el hover de las
+   tarjetas sigue funcionando. */
+.js-reveal .reveal:not(.is-in) { opacity: 0; }
+.js-reveal .reveal.is-in { animation: reveal-in 700ms var(--ease-snap) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes reveal-in { from { opacity: 0; translate: 0 40px; scale: 0.96; } }
+.js-reveal .reveal-side.is-in { animation: none; }
+.js-reveal .reveal-side.is-in > * { animation: reveal-side 700ms var(--ease-snap) backwards; }
+.js-reveal .reveal-side.is-in > :nth-child(2) { animation-delay: 100ms; }
+@keyframes reveal-side { from { opacity: 0; translate: -48px 0; } }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* La barra de picante se "llena" al aparecer */
 .js-reveal .reveal .heat-bar { scale: 0 1; transform-origin: left; transition: scale 700ms var(--ease-snap) 150ms; }
@@ -42,15 +57,39 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .hero-in { animation: none; }
-    .js-reveal .reveal { translate: none; transition: opacity 200ms ease; transition-delay: 0ms; }
+    .js-reveal .reveal.is-in, .js-reveal .reveal-side.is-in > * { animation: fade-in 200ms ease backwards; }
+    .scroll-dot { animation: none; }
     .js-reveal .reveal .heat-bar { scale: 1 1; transition: none; }
     .stuck-shadow { transition: none; }
+    .js-reveal .cat-nav { translate: none; transition: opacity 200ms ease; }
+    .js-reveal .cat-nav li { opacity: 1; translate: none; transition: none; }
 }
 
 
 /* Portada: la foto del local entra con un leve acercamiento */
 @keyframes hero-photo { from { scale: 1.06; opacity: 0.6; } }
 .hero-photo { animation: hero-photo 1400ms var(--ease-snap) both; }
+
+/* Indicador para bajar: el punto baja dentro de la píldora, como la rueda de un mouse */
+@keyframes scroll-dot { 0% { translate: 0 0; opacity: 0; } 30% { opacity: 1; } 80%, 100% { translate: 0 0.75rem; opacity: 0; } }
+.scroll-dot { animation: scroll-dot 1.8s ease-in-out infinite; }
+
+/* Portada al ritmo del scroll (si subes, regresa): la foto se acerca y se oscurece, el logo y el texto suben y se
+   desvanecen, el indicador se va al empezar a bajar. Sin soporte (o con movimiento reducido) la portada se
+   queda quieta y el menú sube igual por encima. */
+@supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .hero-zoom, .hero-dim, .hero-out, .scroll-cue { animation: 1ms linear both; animation-timeline: scroll(root); }
+        .hero-zoom { animation-name: hero-zoom; animation-range: 0 100svh; }
+        .hero-dim { animation-name: hero-dim; animation-range: 0 100svh; }
+        .hero-out { animation-name: hero-out; animation-range: 0 70svh; }
+        .scroll-cue { animation-name: fade-out; animation-range: 0 15svh; }
+    }
+}
+@keyframes hero-zoom { to { transform: scale(1.15); } }
+@keyframes hero-dim { to { opacity: 0.7; } }
+@keyframes hero-out { to { transform: translateY(-18svh); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
 
 /* Vista de producto */
 .product-view::backdrop { background: rgb(61 11 11 / 0.65); backdrop-filter: blur(4px); }
@@ -83,4 +122,22 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
 
 @media (prefers-reduced-motion: reduce) {
     .plato-in, .plato-in .spot, .product-view[open] .lleva-in, .cart-bar, .bump { animation: none; }
+}
+
+/* Salsas: cada vasito agrega una salsa extra. Con el cursor encima se levanta, se ladea, su sombra crece y aparece
+   el +; en pantallas táctiles el + se ve siempre. Al tocarlo se hunde y brinca (el brinco está en App.tsx). */
+.vaso { transition: translate 350ms var(--ease-snap), rotate 350ms var(--ease-snap), scale 350ms var(--ease-snap); }
+.vaso > img { transition: filter 350ms var(--ease-snap); }
+.vaso-badge { opacity: 0; scale: 0.4; transition: opacity 200ms var(--ease-snap), scale 350ms var(--ease-snap); }
+.salsa-btn:is(:focus-visible, [data-ok]) .vaso-badge { opacity: 1; scale: 1; }
+@media (hover: hover) {
+    .salsa-btn:hover .vaso { translate: 0 -6px; rotate: -8deg; scale: 1.1; }
+    .salsa-btn:hover .vaso > img { filter: drop-shadow(0 14px 12px rgb(61 11 11 / 0.3)); }
+    .salsa-btn:hover .vaso-badge { opacity: 1; scale: 1; }
+}
+@media (hover: none) { .vaso-badge { opacity: 1; scale: 1; } }
+.salsa-btn:active .vaso { scale: 0.92; transition-duration: 100ms; }
+@media (prefers-reduced-motion: reduce) {
+    .salsa-btn:is(:hover, :active) .vaso { translate: none; rotate: none; scale: none; }
+    .vaso-badge { scale: 1; }
 }

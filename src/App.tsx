@@ -1,8 +1,8 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { floating, fotoDe, km, local, logo, masCercana, sucursales, views, type Item } from '@/menu'
-import { AddButton, CartProvider, PedirButton, conSalsa, opciones } from '@/pedido'
+import { floating, fotoDe, km, local, logo, masCercana, personas, sucursales, views, type Item } from '@/menu'
+import { AddButton, CartProvider, PedirButton, conSalsa, opciones, useCart } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
-import { FOCUS, PRESS, Price, reduced, stagger } from '@/ui'
+import { FOCUS, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
 import { VerButton, VistaProvider } from '@/vista'
 
 const NAV = [
@@ -22,9 +22,9 @@ const TEL = 'tel:+526313145324'
 
 
 // Foto del producto; si aún no hay, un recuadro que lo dice. alt vacío: el nombre ya va junto a ella.
-function Thumb({ name, cover, className = '' }: { name: string; cover?: boolean; className?: string }) {
+function Thumb({ name, className = '' }: { name: string; className?: string }) {
   const src = fotoDe(name)
-  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className={`shrink-0 ${cover ? 'object-cover' : 'object-contain'} ${className}`} />
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className={`shrink-0 object-contain ${className}`} />
   return (
     <span className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-dashed border-cocoa/15 bg-paper text-center text-cocoa/70 ${className}`}>
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
@@ -33,9 +33,35 @@ function Thumb({ name, cover, className = '' }: { name: string; cover?: boolean;
   )
 }
 
+// Para cuántas personas alcanza un paquete: sale de su descripción (personas() en menu.ts).
+function Personas({ desc }: { desc?: string }) {
+  const label = personas(desc)
+  if (!label) return null
+  return (
+    <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-xs font-extrabold uppercase text-cocoa">
+      <Svg d={label.endsWith('personas') ? ICON.users : ICON.user} className="size-4 text-ember" />
+      Para {label}
+    </p>
+  )
+}
+
+// Recorte sin fondo: flota con su propia sombra, sin marco. En celular se queda en 24rem para no llenar la pantalla.
+function Flotando({ foto, className = '' }: { foto: typeof floating.wings; className?: string }) {
+  return (
+    <div className="reveal">
+      <img
+        {...foto}
+        loading="lazy"
+        decoding="async"
+        className={`mx-auto w-full max-w-sm animate-float drop-shadow-[0_28px_28px_rgb(61_11_11/0.55)] motion-reduce:animate-none md:max-w-none ${className}`}
+      />
+    </div>
+  )
+}
+
 function Heading({ kicker, title, light }: { kicker: string; title: string; light?: boolean }) {
   return (
-    <header className="reveal mb-8">
+    <header className="reveal reveal-side mb-8">
       <p className={`font-script text-3xl ${light ? 'text-sun' : 'text-ember'}`}>{kicker}</p>
       <h2 className={`font-display text-5xl font-black uppercase leading-none tracking-tight sm:text-6xl ${light ? 'text-white' : 'text-cocoa'}`}>
         {title}
@@ -57,8 +83,9 @@ function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string
 }
 
 // Botón(es) + de las listas cortas (bebidas, extras): nada si está "En sucursal"; con etiqueta si hay dos tamaños.
-function Agregar({ item }: { item: Item }) {
-  return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} />)
+// salsa: en el pedido se elige el sabor (la salsa extra).
+function Agregar({ item, salsa }: { item: Item; salsa?: boolean }) {
+  return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} salsa={salsa} />)
 }
 
 function Row({ item, i }: { item: Item; i: number }) {
@@ -104,7 +131,7 @@ function MenuSearch({ menu }: { menu: Menu }) {
   const terms = fold(q).split(/\s+/).filter(Boolean)
   const hits = terms.length ? index.filter((h) => terms.every((t) => fold(`${h.name} ${h.desc ?? ''}`).includes(t))) : []
   return (
-    <div className="mx-auto max-w-5xl px-5 pt-10">
+    <div className="mx-auto max-w-5xl px-5 pt-6">
       <label className="relative block">
         <span className="sr-only">Buscar en el menú</span>
         <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-cocoa/50" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -312,22 +339,25 @@ function useReveal(menu: Menu) {
   }, [menu])
 }
 
-// La barra está pegada cuando el marcador justo encima de ella sale de la pantalla.
+// La barra está pegada cuando el marcador justo encima de ella ya pasó arriba de la pantalla. Cuenta su posición,
+// no solo si se ve: con la portada a pantalla completa empieza en el borde de abajo, también fuera de la vista.
+// El margen de abajo hace que avise aunque se salte directo de la portada a una sección.
 function useStuck(sentinel: React.RefObject<HTMLDivElement | null>) {
   const [stuck, setStuck] = useState(false)
   useEffect(() => {
     if (!sentinel.current) return
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting))
+    const io = new IntersectionObserver(([e]) => setStuck(e.boundingClientRect.top < 0), { rootMargin: '0px 0px 100% 0px' })
     io.observe(sentinel.current)
     return () => io.disconnect()
   }, [sentinel])
   return stuck
 }
 
-// Vasitos recortados de la historia "Elige tu favorita" (public/img/salsas). La primera palabra
-// del nombre manda: "Mango Habanero" es mango. Sin foto (ej. Naranja) se dibuja un vasito del color de picor.
-const VASOS = ['salsa', 'chillin', 'habanero', 'mango', 'pina', 'tamarindo', 'chipotle', 'bbq', 'ranch', 'queso']
-const ARCHIVO: Record<string, string> = { salsa: 'chillin', mango: 'mango-habanero', pina: 'pina-habanero' }
+// Vasitos recortados de la historia "Elige tu favorita" (public/img/salsas); Naranja y Lemon Pepper no salían
+// ahí y se hicieron con Magnific tomando de referencia los demás. La primera palabra del nombre manda:
+// "Mango Habanero" es mango. Una salsa nueva sin foto se dibuja como un vasito del color de picor.
+const VASOS = ['salsa', 'chillin', 'habanero', 'mango', 'pina', 'tamarindo', 'chipotle', 'bbq', 'naranja', 'lemon', 'ranch', 'queso']
+const ARCHIVO: Record<string, string> = { salsa: 'chillin', mango: 'mango-habanero', pina: 'pina-habanero', lemon: 'lemon-pepper' }
 const vaso = (name: string) => {
   const k = fold(name).split(' ')[0]
   return VASOS.includes(k) ? `${import.meta.env.BASE_URL}img/salsas/${ARCHIVO[k] ?? k}.webp` : undefined
@@ -345,9 +375,49 @@ function Vasito({ name, color, small }: { name: string; color?: string; small?: 
   )
 }
 
+// Cada vasito agrega una salsa extra de ese sabor (en el pedido se puede cambiar). Con el cursor encima se levanta
+// y aparece el + (index.css); al tocarlo brinca y el + cambia a palomita. Sin precio de salsa extra, solo se muestra.
+function Salsa({ name, color, extra }: { name: string; color?: string; extra?: Item }) {
+  const { agregar } = useCart()
+  const [ok, setOk] = useState(false)
+  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1200); return () => clearTimeout(t) }, [ok])
+  const op = extra && opciones(extra)[0]
+  const cls = 'flex w-20 flex-col items-center gap-2 text-center sm:w-24'
+  const nombre = <span className="text-xs font-extrabold uppercase leading-tight transition-colors group-hover/salsa:text-ember">{name}</span>
+  if (!extra || !op) return <div className={cls}><Vasito name={name} color={color} />{nombre}</div>
+  return (
+    <button
+      type="button"
+      data-ok={ok || undefined}
+      onClick={(e) => {
+        agregar({ name: extra.name, opcion: op.label, price: op.price, salsa: name, conSalsa: true })
+        setOk(true)
+        // transform y no scale/rotate: así no choca con el hover, que usa esas propiedades
+        if (!reduced()) e.currentTarget.querySelector('.vaso')?.animate(
+          [{ transform: 'none' }, { transform: 'scale(1.18) rotate(12deg)' }, { transform: 'scale(0.96) rotate(-4deg)' }, { transform: 'none' }],
+          { duration: 550, easing: 'ease-out' },
+        )
+      }}
+      aria-label={`Agregar salsa extra ${name} al pedido, ${money(op.price)}`}
+      className={`salsa-btn group/salsa rounded-2xl pb-1 ${cls} ${FOCUS}`}
+    >
+      <span className="vaso relative block">
+        <Vasito name={name} color={color} />
+        <span aria-hidden="true" className={`vaso-badge absolute -right-1 -top-1 grid size-7 place-items-center rounded-full text-white shadow-md ${ok ? 'bg-cocoa' : 'bg-ember'}`}>
+          <Svg d={ok ? ICON.check : ICON.plus} className="size-4" />
+        </span>
+      </span>
+      {nombre}
+    </button>
+  )
+}
+
 export default function App() {
   const menu = useMenu()
   const { paquetes, wings, boneless, salsas, extras, sides, postres, bebidas } = menu
+  // La "Salsa extra" de la hoja (la que empieza con "Salsa"): los vasitos de Salsas la agregan con su sabor.
+  const salsaExtra = extras.find((e) => /^salsa/i.test(e.name))
+  const precioExtra = salsaExtra && opciones(salsaExtra)[0]?.price
   const navRef = useRef<HTMLUListElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const active = useActiveSection(navRef)
@@ -359,16 +429,21 @@ export default function App() {
     <CartProvider menu={menu} cercana={cercana}>
     <VistaProvider menu={menu}>
     <main className="bg-paper text-cocoa">
-      {/* HERO */}
-      <section className="relative isolate overflow-hidden bg-cocoa text-white">
-        <img src={local.src} alt={local.alt} fetchPriority="high" className="hero-photo absolute inset-0 -z-20 size-full object-cover object-[28%_35%]" />
+      {/* HERO: se queda fija mientras el menú sube por encima. Al bajar, la foto se acerca y se oscurece y el
+          logo y el texto suben y se desvanecen (.hero-zoom, .hero-dim, .hero-out en index.css) */}
+      <section className="sticky top-0 isolate overflow-hidden bg-cocoa text-white motion-reduce:relative">
+        <div className="hero-zoom absolute inset-0 -z-20">
+          <img src={local.src} alt={local.alt} fetchPriority="high" className="hero-photo absolute inset-0 size-full object-cover object-[28%_35%]" />
+        </div>
         {/* Oscurece abajo (y a la derecha en escritorio) para que el texto se lea sobre el cielo */}
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-cocoa via-cocoa/50 via-35% to-transparent md:bg-gradient-to-l md:from-cocoa/95 md:via-cocoa/45 md:via-45%" />
+        <div aria-hidden="true" className="hero-dim absolute inset-0 -z-10 bg-cocoa opacity-0" />
         <h1 className="hero-in absolute left-5 top-5 sm:left-8 sm:top-8">
-          <img src={logo} alt="Chillin Wings" width={320} height={320} className="size-20 drop-shadow-[0_8px_16px_rgb(0_0_0/0.45)] sm:size-28" />
+          <img src={logo} alt="Chillin Wings" width={320} height={320} className="hero-out size-20 drop-shadow-[0_8px_16px_rgb(0_0_0/0.45)] sm:size-28" />
         </h1>
-        <div className="mx-auto flex min-h-[85svh] max-w-5xl flex-col justify-end px-5 pb-12 md:min-h-[92svh] md:items-end md:justify-center md:pb-16">
-          <div className="md:max-w-sm">
+        {/* Abajo deja lugar al indicador para bajar */}
+        <div className="mx-auto flex min-h-svh max-w-5xl flex-col justify-end px-5 pb-24 md:items-end md:justify-center md:pb-16">
+          <div className="hero-out md:max-w-sm">
             <p className="hero-in text-xs font-bold uppercase tracking-[0.3em] text-sun" style={stagger(0)}>Est. 2010 · Nogales, Sonora</p>
             <p className="hero-in mt-3 text-2xl font-bold text-white" style={stagger(1)}>
               Alitas, boneless y panchas bañadas en {salsas.length} salsas de la casa. Contigo desde 2010.
@@ -384,15 +459,26 @@ export default function App() {
             </div>
           </div>
         </div>
+        {/* Indicador para bajar: el punto baja como la rueda de un mouse; se desvanece al empezar a bajar (.scroll-cue) */}
+        <div aria-hidden="true" className="scroll-cue pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
+          <div className="hero-in flex flex-col items-center gap-1.5 text-white/80" style={stagger(6)}>
+            <span className="flex h-9 w-[1.375rem] justify-center rounded-full border-2 border-current pt-1.5">
+              <span className="scroll-dot size-1.5 rounded-full bg-current" />
+            </span>
+            <span className="text-[0.625rem] font-bold uppercase tracking-[0.25em]">Desliza</span>
+          </div>
+        </div>
       </section>
 
-      {/* NAV */}
+      {/* El menú sube por encima de la portada como una hoja */}
+      <div className="relative z-10 rounded-t-[2rem] bg-paper shadow-[0_-24px_48px_-12px_rgb(0_0_0/0.45)]">
+      {/* NAV: escondida sobre la portada; baja con animación al pasarla (.cat-nav en index.css) */}
       <div ref={sentinelRef} aria-hidden="true" />
-      <nav aria-label="Categorías del menú" data-stuck={stuck || undefined} className="sticky top-0 z-20 border-b border-cocoa/10 bg-paper/95">
+      <nav aria-label="Categorías del menú" data-stuck={stuck || undefined} className="cat-nav sticky top-0 z-20 border-b border-cocoa/10 bg-paper/95">
         <div aria-hidden="true" className="stuck-shadow pointer-events-none absolute inset-0 -z-10" />
         <ul ref={navRef} className="mx-auto flex max-w-5xl snap-x gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none]">
-          {NAV.map(([id, label]) => (
-            <li key={id} className="snap-start">
+          {NAV.map(([id, label], i) => (
+            <li key={id} className="snap-start" style={stagger(i)}>
               <a
                 href={`#${id}`}
                 data-id={id}
@@ -420,12 +506,16 @@ export default function App() {
               style={stagger(i % 3)}
               className="reveal flex flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0"
             >
-              <Thumb name={p.name} cover className="aspect-[16/9] w-full sm:aspect-[4/3]" />
+              {/* Foto de estudio sin fondo: completa, sobre un fondo claro, con su sombra */}
+              <div className="bg-radial from-white from-40% to-paper [&>img]:drop-shadow-[0_12px_12px_rgb(61_11_11/0.22)]">
+                <Thumb name={p.name} className="aspect-[16/9] w-full p-3 sm:aspect-[4/3]" />
+              </div>
               <div className="flex flex-1 flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-xl font-black uppercase leading-tight">{p.name}</h3>
                 <Price value={p.price} />
               </div>
+              <Personas desc={p.desc} />
               <p className="mt-2 flex-1 text-sm font-medium text-cocoa/70">{p.desc}</p>
               <Acciones item={p} />
               {p.tag && <span className="mt-4 w-fit rounded-full bg-gold/25 px-3 py-1 text-xs font-bold uppercase text-cocoa">{p.tag}</span>}
@@ -435,7 +525,7 @@ export default function App() {
         </div>
       </Section>
 
-      {/* WINGS & BONELESS */}
+      {/* WINGS & BONELESS: cada uno con su canasta al lado (en celular, debajo) */}
       <Section id="wings" className="bg-ember text-white">
         <div className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
           <div>
@@ -452,10 +542,10 @@ export default function App() {
               ))}
             </div>
             <div className="mt-4"><VerButton name="Wings" light /></div>
-            <h3 className="reveal mt-10 flex items-center gap-4 text-3xl font-black uppercase">
-              <Thumb name="Boneless" className="size-20 rounded-2xl" />
-              Boneless
-            </h3>
+          </div>
+          <Flotando foto={floating.wings} />
+          <div>
+            <h3 className="reveal text-3xl font-black uppercase">Boneless</h3>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {boneless.map((b, i) => (
                 <div key={b.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
@@ -469,16 +559,8 @@ export default function App() {
             </div>
             <div className="mt-4"><VerButton name="Boneless" light /></div>
           </div>
-          <div className="reveal">
-            {/* Recorte sin fondo: flota con su propia sombra, sin marco */}
-            <img
-              src={floating.src}
-              alt={floating.alt}
-              loading="lazy"
-              decoding="async"
-              className="w-full animate-float drop-shadow-[0_28px_28px_rgb(61_11_11/0.55)] motion-reduce:animate-none"
-            />
-          </div>
+          {/* Medio ciclo desfasada: las dos canastas no suben y bajan al mismo tiempo */}
+          <Flotando foto={floating.boneless} className="[animation-delay:-3s]" />
         </div>
       </Section>
 
@@ -493,17 +575,19 @@ export default function App() {
           {/* Filas centradas: cuadra con las salsas que traiga la hoja (9 caben en una fila en escritorio, 3×3 en celular) */}
           <ul className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-6 lg:gap-x-2">
             {salsas.map((s, i) => (
-              <li key={s.name} className="reveal flex w-20 flex-col items-center gap-2 text-center sm:w-24" style={stagger(i)}>
-                <Vasito name={s.name} color={s.color} />
-                <span className="text-xs font-extrabold uppercase leading-tight">{s.name}</span>
+              <li key={s.name} className="reveal" style={stagger(i)}>
+                <Salsa name={s.name} color={s.color} extra={salsaExtra} />
               </li>
             ))}
           </ul>
+          {precioExtra ? (
+            <p className="mt-6 text-center text-sm font-bold text-cocoa/70">¿Quieres salsa extra? Toca la que quieras: {money(precioExtra)} cada una.</p>
+          ) : null}
           <ul className="mt-8 grid gap-3 sm:grid-cols-3">
             {extras.map((e) => (
               <li key={e.name} className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3">
                 <span className="flex items-center gap-3 font-extrabold uppercase"><Vasito name={e.name} small /><span>{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
-                <span className="flex items-center gap-2"><Price value={e.price} /><Agregar item={e} /></span>
+                <span className="flex items-center gap-2"><Price value={e.price} /><Agregar item={e} salsa={e === salsaExtra} /></span>
               </li>
             ))}
           </ul>
@@ -542,6 +626,7 @@ export default function App() {
       </div>
 
       <Sucursales onCercana={setCercana} />
+      </div>
     </main>
 
       {/* FOOTER: el espacio de abajo deja libre la barra flotante del pedido */}

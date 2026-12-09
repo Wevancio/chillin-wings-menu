@@ -92,7 +92,7 @@ export function CartProvider({ menu, cercana, children }: { menu: Menu; cercana:
       })
       // Lleva la cantidad para que el lector de pantalla lo anuncie también al agregar otro igual.
       const ya = lineas.find(mismo(n))?.qty ?? 0
-      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}. Llevas ${ya + qty} en tu pedido.`)
+      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}. Llevas ${ya + qty} en tu pedido.`)
     },
     cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c } : l)).filter((l) => l.qty > 0)),
     vaciar: () => setLineas([]),

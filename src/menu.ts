@@ -1,6 +1,10 @@
 ﻿export const logo = `${import.meta.env.BASE_URL}img/logo.webp`
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
-export const floating = { src: `${import.meta.env.BASE_URL}img/alitas-flotando.webp`, alt: 'Canasta de alitas en dos salsas' }
+// Canastas recortadas que flotan junto a Wings y Boneless; width/height apartan su lugar antes de que carguen.
+export const floating = {
+  wings: { src: `${import.meta.env.BASE_URL}img/alitas-flotando.webp`, alt: 'Canasta de alitas en dos salsas', width: 1100, height: 829 },
+  boneless: { src: `${import.meta.env.BASE_URL}img/boneless-flotando.webp`, alt: 'Canasta de boneless con zanahoria, apio y ranch', width: 1100, height: 907 },
+}
 
 // Vista de producto: foto de estudio con puntos (x, y en % de la foto) que dicen lo que lleva.
 // shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.
@@ -57,10 +61,12 @@ export const views: Record<string, View> = {
   ] },
 }
 
-// Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes cuadrados
-// de las fotos de estudio y de su Instagram. Sin foto = "Foto pendiente".
+// Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes sin fondo de las
+// fotos de estudio; las que solo tenían foto de Instagram se rehicieron en estudio con Magnific tomándola de
+// referencia. Agua natural y las latas no tenían foto: se hicieron con Magnific con el estilo de la Limonada.
+// Paquetes a 720 px de ancho, filas cuadradas de 288 px. Sin foto = "Foto pendiente".
 // ?v: sube el número al cambiar una foto para que el navegador no muestre la anterior.
-const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=5`
+const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=6`
 const FOTOS: Record<string, string> = {
   'Paquete 1': foto('paquete-1'), 'Paquete 2': foto('paquete-2'), 'Paquete 3': foto('paquete-2'),
   'Paquete 4': foto('paquete-4'), 'Paquete 5': foto('paquete-4'), 'Paquete Boneless': foto('paquete-boneless'),
@@ -68,8 +74,9 @@ const FOTOS: Record<string, string> = {
   'Orden de papas': foto('orden-de-papas'), 'Papas con queso': foto('papas-con-queso'), 'Aros de cebolla': foto('aros-de-cebolla'),
   Chocoflan: foto('chocoflan'), Cheesecake: foto('cheesecake'), 'Pastel de zanahoria': foto('pastel-de-zanahoria'),
   'Pastel de chocolate': foto('pastel-de-chocolate'), Limonada: foto('limonada'), 'Té de la casa': foto('te-de-la-casa'),
-  Boneless: foto('boneless'), Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
-  'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Paquete Kids': foto('kids'),
+  'Agua natural': foto('agua-natural'), 'Soda de bote': foto('soda-de-bote'), 'Dr. Pepper': foto('dr-pepper'), 'Té Arizona': foto('te-arizona'),
+  Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
+  'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Individual Boneless': foto('individual-boneless'), 'Paquete Kids': foto('kids'),
 }
 export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views[name]?.src
 
@@ -87,6 +94,18 @@ export const paquetes: Item[] = [
   { name: 'Paquete Boneless', price: 190, desc: '300 g de boneless en tu salsa favorita y papas sazonadas.' },
   { name: 'Paquete Kids', price: 150, desc: '150 g de boneless, 2 dedos de queso y papas sazonadas.' },
 ]
+
+// Para cuántas personas alcanza un paquete, calculado de su descripción. La medida es el Individual del menú:
+// 6 alitas, 4 aros y 2 dedos = 1 persona = 10 "alitas". 50 g de boneless = 1 alita (300 g, como el Individual
+// Boneless), 1 dedo = 1, 1 aro = ½, orden de papas = 6, papas sin "orden" = 3. Si queda entre dos, da un rango.
+export function personas(desc = ''): string | undefined {
+  const n = (re: RegExp) => Number(desc.match(re)?.[1] ?? 0)
+  const papas = /orden de papas/i.test(desc) ? 6 : /papas/i.test(desc) ? 3 : 0
+  const x = (n(/(\d+)\s*alitas/i) + n(/(\d+)\s*g\w*\.?\s*(?:de\s+)?boneless/i) / 50 + n(/(\d+)\s*dedos/i) + n(/(\d+)\s*aros/i) / 2 + papas) / 10
+  if (!x) return
+  const lo = Math.max(1, Math.floor(x)), hi = Math.max(1, Math.round(x))
+  return `${lo < hi ? `${lo} a ${hi}` : lo} ${hi > 1 ? 'personas' : 'persona'}`
+}
 
 export const wings = [
   { size: '6', unit: 'pzas', price: 115 },

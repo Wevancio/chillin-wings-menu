@@ -1,5 +1,7 @@
 // Lo que mueve dinero: precios que llegan de la hoja y el pedido que se manda por WhatsApp.
+// También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
 import { expect, test } from 'vitest'
+import { personas } from '@/menu'
 import { mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 
@@ -40,6 +42,23 @@ test('opciones: dos tamaños con su etiqueta; "En sucursal" no se puede agregar'
     { label: '12 pzas', price: 180 },
   ])
   expect(opciones({ name: 'Corns', price: '' })).toEqual([])
+})
+
+test('personas: para cuántos alcanza cada paquete según su descripción', () => {
+  expect(FALLBACK.paquetes.map((p) => [p.name, personas(p.desc)])).toEqual([
+    ['Paquete 1', '2 personas'],
+    ['Paquete 2', '2 a 3 personas'],
+    ['Paquete 3', '4 a 5 personas'],
+    ['Paquete 4', '2 personas'],
+    ['Paquete 5', '2 a 3 personas'],
+    ['Individual Alitas', '1 persona'],
+    ['Individual Boneless', '1 persona'],
+    ['Paquete Boneless', '1 persona'],
+    ['Paquete Kids', '1 persona'],
+  ])
+  expect(personas('10 alitas y 250 gr de boneless')).toBe('1 a 2 personas') // 10 + 5 = 1.5 Individuales
+  expect(personas('Sin cantidades.')).toBeUndefined()
+  expect(personas()).toBeUndefined()
 })
 
 test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {

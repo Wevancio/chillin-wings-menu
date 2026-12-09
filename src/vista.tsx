@@ -44,7 +44,7 @@ export function VerButton({ name, light }: { name: string; light?: boolean }) {
     <button
       type="button"
       onClick={() => ver(name)}
-      className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-cocoa/25 text-white ring-1 ring-white/40 hover:bg-cocoa/40' :'text-ember ring-1 ring-ember/35 hover:ring-2 hover:ring-ember'}`}
+      className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${light ? 'bg-white text-ember hover:bg-paper' : 'text-ember ring-1 ring-ember/35 hover:ring-2 hover:ring-ember'}`}
     >
       <Svg d={ICON.eye} />
       Ver qué lleva
