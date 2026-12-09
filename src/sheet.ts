@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 import * as saved from '@/menu'
 import type { Item } from '@/menu'
 
-// Archivo → Compartir → Publicar en la web → CSV. Vacío = solo el menú guardado.
+// Archivo → Compartir → Publicar en la web → CSV. gid = la pestaña "Menú": así una pestaña nueva puesta antes
+// no la reemplaza. Vacío = solo el menú guardado.
 export const SHEET_CSV =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTY9dYL0A96VR44AwcTQbmhuHMZCEjXJhrKNuSsF8UVIqN_ZSciDVFST5nue7DAMPLr-l-D4SfA8Spd/pub?output=csv'
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTY9dYL0A96VR44AwcTQbmhuHMZCEjXJhrKNuSsF8UVIqN_ZSciDVFST5nue7DAMPLr-l-D4SfA8Spd/pub?gid=392974480&single=true&output=csv'
 
 export type Menu = {
   paquetes: Item[]; wings: typeof saved.wings; boneless: typeof saved.boneless
