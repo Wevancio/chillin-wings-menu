@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { floating, fotoDe, km, local, logo, masCercana, personas, sucursales, views, type Item } from '@/menu'
+import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, masCercana, personas, sucursales, views, type Item } from '@/menu'
 import { AddButton, CartProvider, PedirButton, conSalsa, opciones, useCart } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
+import { donde, useUbicacion, type UbicacionApi } from '@/ubicacion'
 import { FOCUS, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
 import { VerButton, VistaProvider } from '@/vista'
 
@@ -17,8 +18,6 @@ const NAV = [
 
 const IG = 'https://www.instagram.com/chillinwingsnogales/'
 const FB = 'https://www.facebook.com/chillinwingsnogales'
-// Número de la página oficial de Facebook (Información de contacto).
-const TEL = 'tel:+526313145324'
 
 
 // Foto del producto; si aún no hay, un recuadro que lo dice. alt vacío: el nombre ya va junto a ella.
@@ -169,63 +168,32 @@ function MenuSearch({ menu }: { menu: Menu }) {
   )
 }
 
-type Ubicacion = { lat: number; lng: number } | 'buscando' | 'negada' | null
-const fmtKm = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`)
-
-// Marca la sucursal más cercana y la muestra en el mapa. La ubicación se pide con el botón;
-// si el cliente ya la había permitido, se toma sola al llegar a la sección.
-function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
-  const ref = useRef<HTMLDivElement>(null)
+// Marca la sucursal más cercana y la muestra en el mapa. La ubicación es la misma del pedido: el GPS o la
+// dirección que el cliente escribió ahí.
+function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) {
   const mapa = useRef<HTMLDivElement>(null)
-  const [yo, setYo] = useState<Ubicacion>(null)
-  const [sel, setSel] = useState(0)
-
-  const ubicar = () => {
-    if (!navigator.geolocation) return setYo('negada')
-    setYo('buscando')
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const p = { lat: coords.latitude, lng: coords.longitude }
-        setYo(p)
-        setSel(masCercana(p))
-        onCercana(masCercana(p))
-      },
-      () => setYo('negada'),
-      { timeout: 10000, maximumAge: 300000 },
-    )
-  }
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return
-      io.disconnect()
-      // Sin permiso previo no se pregunta de sorpresa al hacer scroll.
-      navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') ubicar() }, () => {})
-    }, { rootMargin: '200px' })
-    io.observe(el)
-    return () => io.disconnect()
-    // Una sola vez, al llegar a la sección.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const punto = yo && typeof yo === 'object' ? yo : null
+  const [elegida, setElegida] = useState<number | null>(null) // la que tocó el cliente; si no, la más cercana
+  const punto = donde(yo)
   const cerca = punto ? masCercana(punto) : -1
+  const sel = elegida ?? Math.max(cerca, 0)
   const s = sucursales[sel]
 
   return (
     <Section id="sucursales" className="bg-white">
-      <div ref={ref}>
+      <div>
         <Heading kicker="ven a visitarnos" title="Sucursales" />
         <p aria-live="polite" className="reveal -mt-4 mb-6 flex flex-wrap items-center gap-3 text-sm font-semibold text-cocoa/70">
           {yo === 'buscando' && 'Buscando la sucursal más cercana a ti…'}
-          {punto && <span>Tu sucursal más cercana es <strong className="text-cocoa">{sucursales[cerca].name}</strong>, a {fmtKm(km(punto, sucursales[cerca]))}.</span>}
-          {(yo === 'negada' || yo === null) && (
+          {punto && (
+            <span>
+              Tu sucursal más cercana{punto.de === 'direccion' && ' a la dirección que escribiste'} es <strong className="text-cocoa">{sucursales[cerca].name}</strong>, a {fmtKm(km(punto, sucursales[cerca]))}.
+            </span>
+          )}
+          {(yo === null || yo === 'negada' || yo === 'no-encontrada') && (
             <>
               Activa tu ubicación para ver cuál te queda más cerca.
               <button type="button" onClick={ubicar} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-ember px-4 font-extrabold uppercase text-white hover:bg-flame ${PRESS} ${FOCUS}`}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+                <Svg d={ICON.ubicar} />
                 Usar mi ubicación
               </button>
             </>
@@ -248,19 +216,19 @@ function Sucursales({ onCercana }: { onCercana: (i: number) => void }) {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => { setSel(i); mapa.current?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }) }}
+                      onClick={() => { setElegida(i); mapa.current?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }) }}
                       aria-pressed={sel === i}
                       className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${sel === i ? 'bg-cocoa text-white' : 'bg-cocoa/[0.06] text-cocoa hover:bg-cocoa/10'}`}
                     >
                       Ver en el mapa
                     </button>
-                    {b.whatsapp && (
-                      <a href={`tel:+${b.tel ?? b.whatsapp}`} className={`inline-flex min-h-11 items-center rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase text-cocoa hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+                    {b.tel && (
+                      <a href={`tel:+${b.tel}`} className={`inline-flex min-h-11 items-center rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase text-cocoa hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
                         Llamar
                       </a>
                     )}
                     <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`}
+                      href={comoLlegar(b)}
                       target="_blank"
                       rel="noreferrer"
                       className={`inline-flex min-h-11 items-center rounded-full bg-ember px-4 text-sm font-extrabold uppercase text-white hover:bg-flame ${PRESS} ${FOCUS}`}
@@ -422,11 +390,15 @@ export default function App() {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const active = useActiveSection(navRef)
   const stuck = useStuck(sentinelRef)
-  const [cercana, setCercana] = useState<number | null>(null)
+  const ubicacion = useUbicacion()
+  const punto = donde(ubicacion.yo)
+  // Las llamadas van a la sucursal más cercana; mientras no sepamos dónde está el cliente, a la lista de sucursales.
+  const tuya = punto ? conTel[masCercana(punto, conTel)] : undefined
+  const llamar = tuya ? `tel:+${tuya.tel}` : '#sucursales'
   useReveal(menu)
 
   return (
-    <CartProvider menu={menu} cercana={cercana}>
+    <CartProvider menu={menu} ubicacion={ubicacion}>
     <VistaProvider menu={menu}>
     <main className="bg-paper text-cocoa">
       {/* HERO: se queda fija mientras el menú sube por encima. Al bajar, la foto se acerca y se oscurece y el
@@ -453,7 +425,7 @@ export default function App() {
               <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
                 Ver menú
               </a>
-              <a href={TEL} className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
+              <a href={llamar} className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
                 Llamar
               </a>
             </div>
@@ -625,16 +597,18 @@ export default function App() {
         </Section>
       </div>
 
-      <Sucursales onCercana={setCercana} />
+      <Sucursales ubicacion={ubicacion} />
       </div>
     </main>
 
       {/* FOOTER: el espacio de abajo deja libre la barra flotante del pedido */}
       <footer className="bg-cocoa px-5 pb-28 pt-14 text-center text-white">
         <img src={logo} alt="Chillin Wings" width={320} height={320} loading="lazy" className="mx-auto size-32" />
-        <p className="mx-auto mt-4 max-w-xs text-sm font-medium text-white/80">Llama a tu sucursal más cercana. Nogales, Sonora · desde 2010.</p>
-        <a href={TEL} className={`mt-6 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-display text-lg font-extrabold tabular-nums text-ember hover:bg-paper ${PRESS} ${FOCUS}`}>
-          Llamar · 631 314 5324
+        <p className="mx-auto mt-4 max-w-xs text-sm font-medium text-white/80">
+          {tuya ? `Tu sucursal más cercana: ${tuya.name}.` : 'Llama a tu sucursal más cercana.'} Nogales, Sonora · desde 2010.
+        </p>
+        <a href={llamar} className={`mt-6 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-display text-lg font-extrabold tabular-nums text-ember hover:bg-paper ${PRESS} ${FOCUS}`}>
+          {tuya ? `Llamar · ${fmtTel(tuya.tel)}` : 'Ver sucursales'}
         </a>
         <div className="mt-3 flex justify-center gap-3">
           <a href={IG} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full bg-ember px-6 text-sm font-extrabold uppercase hover:bg-flame ${PRESS} ${FOCUS}`}>Instagram</a>

@@ -1,11 +1,14 @@
-// Pedido para llevar: carrito guardado en el teléfono y envío por WhatsApp a la sucursal elegida.
+// Pedido: carrito guardado en el teléfono. A domicilio se manda por WhatsApp al número principal, con la sucursal más
+// cercana al cliente; para recoger, el cliente llama a su sucursal más cercana y dicta lo que armó aquí.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { sucursales, WHATSAPP_GENERAL, type Item } from '@/menu'
+import { comoLlegar, conTel, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Sucursal } from '@/menu'
 import type { Menu } from '@/sheet'
+import { donde, type UbicacionApi } from '@/ubicacion'
 import { FOCUS, ICON, PRESS, Svg, money } from '@/ui'
 
 export type Opcion = { label: string; price: number }
-export type Linea = { id: string; name: string; opcion: string; price: number; qty: number; salsa: string; conSalsa: boolean }
+// nota: lo que se pide distinto ("sin tocino, ranch aparte"); no la tienen los pedidos guardados antes.
+export type Linea = { id: string; name: string; opcion: string; price: number; qty: number; salsa: string; conSalsa: boolean; nota?: string }
 type Nueva = Omit<Linea, 'id' | 'qty'>
 
 // "90 / 180" con desc "6 o 12 piezas" → dos opciones; un número → una sola.
@@ -29,17 +32,25 @@ export function precioDe(menu: Menu, l: Pick<Linea, 'name' | 'opcion'>): number 
   return it && opciones(it).find((o) => o.label === l.opcion)?.price
 }
 
-export type Datos = { sucursal: string; nombre: string; hora: string; notas: string }
+// "1 × Wings 6 pzas (salsa BBQ, sin apio): $115"
+const linea = (l: Linea) => {
+  const extra = [l.salsa && `salsa ${l.salsa}`, l.nota?.trim()].filter(Boolean).join(', ')
+  return `${l.qty} × ${l.name}${l.opcion ? ` ${l.opcion}` : ''}${extra ? ` (${extra})` : ''}: ${money(l.price * l.qty)}`
+}
+
+// Mensaje de WhatsApp de un pedido a domicilio (los de recoger se piden por teléfono a la sucursal).
+export type Datos = { direccion: string; sucursal: string; nombre: string; hora: string; notas: string }
 export function mensaje(lineas: Linea[], d: Datos) {
   return [
-    '¡Hola, Chillin Wings! Quiero pedir para llevar:',
+    '¡Hola, Chillin Wings! Quiero pedir a domicilio:',
     '',
-    ...lineas.map((l) => `• ${l.qty} × ${l.name}${l.opcion ? ` ${l.opcion}` : ''}${l.salsa ? ` (salsa ${l.salsa})` : ''}: ${money(l.price * l.qty)}`),
+    ...lineas.map((l) => `• ${linea(l)}`),
     '',
     `Total: ${money(total(lineas))}`,
-    `Sucursal: ${d.sucursal}`,
+    `Entregar en: ${d.direccion}`,
+    `Sucursal más cercana: ${d.sucursal}`,
     `Nombre: ${d.nombre}`,
-    `Recoger: ${d.hora || 'Lo antes posible'}`,
+    `Hora: ${d.hora || 'Lo antes posible'}`,
     ...(d.notas.trim() ? [`Notas: ${d.notas.trim()}`] : []),
   ].join('\n')
 }
@@ -58,7 +69,7 @@ type Cart = {
   lineas: Linea[]
   salsas: Menu['salsas']
   agregar: (l: Nueva, qty?: number) => void
-  cambiar: (id: string, c: Partial<Pick<Linea, 'qty' | 'salsa'>>) => void
+  cambiar: (id: string, c: Partial<Pick<Linea, 'qty' | 'salsa' | 'nota'>>) => void
   vaciar: () => void
   abrir: () => void
 }
@@ -69,9 +80,9 @@ export function useCart() {
   return c
 }
 
-const mismo = (n: Nueva) => (l: Linea) => l.name === n.name && l.opcion === n.opcion && l.salsa === n.salsa
+const mismo = (n: Nueva) => (l: Linea) => l.name === n.name && l.opcion === n.opcion && l.salsa === n.salsa && (l.nota ?? '') === (n.nota ?? '')
 
-export function CartProvider({ menu, cercana, children }: { menu: Menu; cercana: number | null; children: ReactNode }) {
+export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicacion: UbicacionApi; children: ReactNode }) {
   const [guardadas, setLineas] = useState(cargar)
   const [aviso, setAviso] = useState('')
   const sheet = useRef<HTMLDialogElement>(null)
@@ -92,7 +103,7 @@ export function CartProvider({ menu, cercana, children }: { menu: Menu; cercana:
       })
       // Lleva la cantidad para que el lector de pantalla lo anuncie también al agregar otro igual.
       const ya = lineas.find(mismo(n))?.qty ?? 0
-      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}. Llevas ${ya + qty} en tu pedido.`)
+      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}${n.nota ? `, ${n.nota}` : ''}. Llevas ${ya + qty} en tu pedido.`)
     },
     cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c } : l)).filter((l) => l.qty > 0)),
     vaciar: () => setLineas([]),
@@ -104,7 +115,7 @@ export function CartProvider({ menu, cercana, children }: { menu: Menu; cercana:
       {children}
       <p aria-live="polite" className="sr-only">{aviso}</p>
       <CartBar />
-      <CartSheet ref={sheet} cercana={cercana} />
+      <CartSheet ref={sheet} ubicacion={ubicacion} />
     </CartCtx.Provider>
   )
 }
@@ -133,7 +144,7 @@ export function AddButton({ name, opcion, salsa = false, light, compact }: { nam
 // Abre el pedido desde cualquier parte (portada, barra flotante).
 export function PedirButton({ className }: { className: string }) {
   const { abrir } = useCart()
-  return <button type="button" onClick={abrir} className={className}>Pedir para llevar</button>
+  return <button type="button" onClick={abrir} className={className}>Haz tu pedido</button>
 }
 
 function CartBar() {
@@ -157,26 +168,63 @@ function CartBar() {
 
 const CAMPO = 'min-h-12 w-full rounded-2xl bg-paper px-4 text-base font-semibold text-cocoa ring-1 ring-cocoa/10 outline-none focus-visible:ring-4 focus-visible:ring-gold'
 
-function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | null>; cercana: number | null }) {
+const ETIQUETA = 'mb-1 block text-xs font-bold uppercase text-cocoa/60'
+const BOTON = `flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-4 text-center text-lg font-extrabold uppercase leading-tight text-white ${PRESS} ${FOCUS}`
+const MODOS = [
+  ['domicilio', 'A domicilio', ICON.home, 'Mandas tu pedido por WhatsApp y te lo llevamos.'],
+  ['recoger', 'Para recoger', ICON.bag, 'Llamas a tu sucursal, dictas tu pedido y pasas por él.'],
+] as const
+
+function CartSheet({ ref, ubicacion }: { ref: React.RefObject<HTMLDialogElement | null>; ubicacion: UbicacionApi }) {
   const { lineas, salsas, cambiar, vaciar } = useCart()
+  const { yo, ubicar, porDireccion } = ubicacion
   const [paso, setPaso] = useState<1 | 2 | 'enviado'>(1)
-  const [suc, setSuc] = useState<number | null>(null)
+  const [modo, setModo] = useState<(typeof MODOS)[number][0]>('domicilio')
+  const [direccion, setDireccion] = useState('')
+  const [buscada, setBuscada] = useState('') // la última dirección que se buscó en el mapa
+  const [elegida, setElegida] = useState('') // sucursal que el cliente eligió a mano; vacía = la más cercana
   const [nombre, setNombre] = useState('')
   const [hora, setHora] = useState('')
   const [notas, setNotas] = useState('')
-  const elegida = suc ?? cercana
   const sinSalsa = lineas.filter((l) => l.conSalsa && !l.salsa).length
   const close = () => ref.current?.close()
   const irMenu = () => { close(); document.getElementById('paquetes')?.scrollIntoView() }
 
-  const s = elegida === null ? null : sucursales[elegida]
-  const listo = s && nombre.trim()
-  const wa = s ? `https://wa.me/${s.whatsapp || WHATSAPP_GENERAL}?text=${encodeURIComponent(mensaje(lineas, { sucursal: s.name, nombre: nombre.trim(), hora, notas }))}` : ''
+  const domicilio = modo === 'domicilio'
+  const p = donde(yo)
+  // Para recoger se llama a la sucursal, así que solo cuentan las que tienen teléfono. De la más cercana a la más lejana.
+  const lista: Sucursal[] = domicilio ? sucursales : conTel
+  const orden = p ? [...lista].sort((a, b) => km(p, a) - km(p, b)) : lista
+  const s = lista.find((b) => b.name === elegida) ?? (p ? orden[0] : undefined)
+
+  // La dirección escrita se busca en el mapa al terminar de escribirla, y solo si no hay GPS (es más exacto).
+  const buscar = () => {
+    const t = direccion.trim()
+    if (t.length < 4 || t === buscada || p?.de === 'gps') return
+    setBuscada(t)
+    porDireccion(t)
+  }
+  const estado =
+    yo === 'buscando' ? 'Buscando tu sucursal más cercana…'
+    : yo === 'negada' ? 'No pudimos usar tu ubicación. Escribe tu dirección o elige tu sucursal.'
+    : yo === 'no-encontrada' ? 'No encontramos esa dirección en el mapa. Elige tu sucursal más cercana.'
+    : p?.de === 'gps' ? 'Usamos tu ubicación actual para elegir tu sucursal más cercana.'
+    : p ? `Encontramos tu dirección${p.lugar ? ` cerca de ${p.lugar}` : ''} (mapa © OpenStreetMap).`
+    : 'Con tu ubicación o tu dirección te decimos cuál es tu sucursal más cercana.'
+  const falta =
+    domicilio && !direccion.trim() ? 'Escribe la dirección de entrega.'
+    : !s ? (yo === 'buscando' ? 'Buscando tu sucursal más cercana…' : domicilio ? 'Elige la sucursal más cercana a tu dirección.' : 'Elige la sucursal donde recoges.')
+    : domicilio && !nombre.trim() ? 'Escribe tu nombre para enviar el pedido.'
+    : ''
+  const listo = !falta && s
+  const href = !listo ? ''
+    : domicilio ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje(lineas, { direccion: direccion.trim(), sucursal: listo.name, nombre: nombre.trim(), hora, notas }))}`
+    : `tel:+${listo.tel}`
 
   return (
     <dialog
       ref={ref}
-      aria-label="Tu pedido para llevar"
+      aria-label="Tu pedido"
       onClick={(e) => e.target === e.currentTarget && close()}
       onClose={() => paso === 'enviado' && setPaso(1)}
       className="product-view m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-paper p-0 font-display text-cocoa shadow-2xl sm:rounded-l-[2rem]"
@@ -189,8 +237,8 @@ function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | 
             </button>
           )}
           <div className="flex-1">
-            <p className="font-script text-2xl leading-none text-ember">pa' llevar</p>
-            <h2 className="text-2xl font-black uppercase leading-tight">{paso === 2 ? '¿Dónde y a nombre de quién?' : 'Tu pedido'}</h2>
+            <p className="font-script text-2xl leading-none text-ember">{paso === 1 ? 'tu antojo' : domicilio ? 'te lo llevamos' : 'pasa por él'}</p>
+            <h2 className="text-2xl font-black uppercase leading-tight">{paso === 2 ? '¿Cómo lo quieres?' : 'Tu pedido'}</h2>
           </div>
           <button type="button" onClick={close} aria-label="Cerrar" className={`grid size-11 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
             <Svg d={ICON.close} className="size-5" />
@@ -199,10 +247,25 @@ function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | 
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {paso === 'enviado' ? (
-            <div className="grid place-items-center gap-3 py-16 text-center">
-              <span className="grid size-16 place-items-center rounded-full bg-ember text-white"><Svg d={ICON.check} className="size-8" /></span>
-              <h3 className="text-2xl font-black uppercase">Abrimos WhatsApp</h3>
-              <p className="max-w-xs text-sm font-semibold text-cocoa/70">Envía el mensaje que preparamos para confirmar tu pedido con la sucursal {s?.name}.</p>
+            <div className="grid place-items-center gap-3 py-12 text-center">
+              <span className="grid size-16 place-items-center rounded-full bg-ember text-white"><Svg d={domicilio ? ICON.check : ICON.phone} className="size-8" /></span>
+              {domicilio ? (
+                <>
+                  <h3 className="text-2xl font-black uppercase">Abrimos WhatsApp</h3>
+                  <p className="max-w-xs text-sm font-semibold text-cocoa/70">Envía el mensaje que preparamos para confirmar tu pedido a domicilio.</p>
+                </>
+              ) : s?.tel ? (
+                <>
+                  {/* Si el teléfono no marcó solo (en compu, por ejemplo), aquí está el número y lo que hay que dictar */}
+                  <h3 className="text-2xl font-black uppercase">Llama a {s.name}</h3>
+                  <a href={`tel:+${s.tel}`} className={`rounded-full px-3 text-2xl font-black tabular-nums text-ember underline decoration-2 underline-offset-4 ${FOCUS}`}>{fmtTel(s.tel)}</a>
+                  <p className="max-w-xs text-sm font-semibold text-cocoa/70">Dicta tu pedido y pasa por él a {s.address}</p>
+                  <ul className="mt-2 grid w-full gap-1 rounded-3xl bg-white p-4 text-left text-sm font-semibold shadow-sm ring-1 ring-cocoa/5">
+                    {lineas.map((l) => <li key={l.id}>{linea(l)}</li>)}
+                    <li className="mt-1 border-t border-cocoa/10 pt-2 font-black">Total: {money(total(lineas))}</li>
+                  </ul>
+                </>
+              ) : null}
               <button type="button" onClick={() => { vaciar(); setPaso(1); close() }} className={`mt-2 inline-flex min-h-12 items-center rounded-full bg-cocoa px-6 font-extrabold uppercase text-white ${PRESS} ${FOCUS}`}>
                 Listo, vaciar pedido
               </button>
@@ -233,6 +296,10 @@ function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | 
                       </select>
                     </label>
                   )}
+                  <label className="mt-3 block">
+                    <span className={ETIQUETA}>Nota (opcional)</span>
+                    <input value={l.nota ?? ''} onChange={(e) => cambiar(l.id, { nota: e.target.value })} maxLength={80} className={CAMPO} placeholder="Ej. sin tocino, ranch aparte" />
+                  </label>
                   <div className="mt-3 flex items-center gap-2">
                     <button type="button" onClick={() => cambiar(l.id, { qty: l.qty - 1 })} aria-label={`Quitar uno de ${l.name}`} className={`grid size-11 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
                       <Svg d={ICON.minus} />
@@ -249,33 +316,89 @@ function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | 
           ) : (
             <div className="grid gap-5">
               <fieldset>
-                <legend className="mb-2 text-xs font-bold uppercase text-cocoa/60">Sucursal donde recoges</legend>
-                <div className="grid gap-2">
-                  {sucursales.map((b, i) => (
-                    <label key={b.name} className={`flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-4 ring-1 ${elegida === i ? 'ring-2 ring-ember' : 'ring-cocoa/10'}`}>
-                      <input type="radio" name="sucursal" checked={elegida === i} onChange={() => setSuc(i)} className="mt-1 size-5 accent-[var(--color-ember)]" />
-                      <span className="text-sm">
-                        <span className="font-extrabold uppercase">{b.name}</span>
-                        {i === cercana && <span className="ml-2 rounded-full bg-gold px-2 py-0.5 text-[0.65rem] font-bold uppercase">La más cercana</span>}
-                        <span className="block font-medium text-cocoa/70">{b.address}</span>
-                      </span>
+                <legend className="sr-only">¿A domicilio o para recoger?</legend>
+                <div className="grid grid-cols-2 gap-1 rounded-full bg-cocoa/[0.06] p-1">
+                  {MODOS.map(([id, label, icon]) => (
+                    <label
+                      key={id}
+                      className={`flex min-h-12 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[0.8125rem] font-extrabold uppercase has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-gold sm:text-sm ${PRESS} ${modo === id ? 'bg-cocoa text-white shadow-md' : 'text-cocoa/70 hover:text-cocoa'}`}
+                    >
+                      <input type="radio" name="modo" checked={modo === id} onChange={() => setModo(id)} className="sr-only" />
+                      <Svg d={icon} className="size-5 shrink-0" />
+                      {label}
                     </label>
                   ))}
                 </div>
+                <p className="mt-2 text-center text-sm font-semibold text-cocoa/70">{MODOS.find(([id]) => id === modo)?.[3]}</p>
               </fieldset>
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold uppercase text-cocoa/60">Tu nombre</span>
-                <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="given-name" maxLength={40} className={CAMPO} placeholder="¿A nombre de quién?" />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold uppercase text-cocoa/60">Hora para recoger</span>
-                <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={CAMPO} />
-                <span className="mt-1 block text-xs font-semibold text-cocoa/60">Déjala vacía si es lo antes posible.</span>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold uppercase text-cocoa/60">Notas (opcional)</span>
-                <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={3} maxLength={200} className={`${CAMPO} py-3`} placeholder="Ej. mitad mango habanero y mitad BBQ" />
-              </label>
+
+              <div className="grid gap-2">
+                {/* A domicilio la dirección es obligatoria; para recoger solo sirve para saber su sucursal más cercana */}
+                {(domicilio || p?.de !== 'gps') && (
+                  <label className="block">
+                    <span className={ETIQUETA}>{domicilio ? 'Dirección de entrega' : '¿Por dónde estás? (opcional)'}</span>
+                    <input
+                      value={direccion}
+                      onChange={(e) => setDireccion(e.target.value)}
+                      onBlur={buscar}
+                      onKeyDown={(e) => e.key === 'Enter' && buscar()}
+                      enterKeyHint="search"
+                      autoComplete="street-address"
+                      maxLength={120}
+                      className={CAMPO}
+                      placeholder={domicilio ? 'Calle, número y colonia' : 'Tu colonia o calle'}
+                    />
+                  </label>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {p?.de !== 'gps' && yo !== 'buscando' && (
+                    <button type="button" onClick={ubicar} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+                      <Svg d={ICON.ubicar} />
+                      Usar mi ubicación
+                    </button>
+                  )}
+                  <p aria-live="polite" className="min-w-0 flex-1 basis-48 text-xs font-semibold text-cocoa/60">{estado}</p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block">
+                  <span className={ETIQUETA}>{domicilio ? 'Sucursal más cercana' : 'Sucursal donde recoges'}</span>
+                  <select value={s?.name ?? ''} onChange={(e) => setElegida(e.target.value)} className={CAMPO}>
+                    <option value="" disabled>Elige una sucursal…</option>
+                    {orden.map((b, i) => (
+                      <option key={b.name} value={b.name}>{`${b.name}${p ? ` · ${fmtKm(km(p, b))}${i === 0 ? ' · la más cercana' : ''}` : ''}`}</option>
+                    ))}
+                  </select>
+                </label>
+                {!domicilio && s && (
+                  <div className="mt-2 rounded-3xl bg-white p-4 text-sm shadow-sm ring-1 ring-cocoa/5">
+                    <p className="font-semibold text-cocoa/80">{s.address}</p>
+                    <ul className="mt-1 font-medium text-cocoa/60">{s.hours.map((h) => <li key={h}>{h}</li>)}</ul>
+                    <a href={comoLlegar(s)} target="_blank" rel="noreferrer" className={`mt-3 inline-flex min-h-11 items-center rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+                      Cómo llegar
+                    </a>
+                  </div>
+                )}
+              </div>
+
+              {domicilio && (
+                <>
+                  <label className="block">
+                    <span className={ETIQUETA}>Tu nombre</span>
+                    <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="given-name" maxLength={40} className={CAMPO} placeholder="¿A nombre de quién?" />
+                  </label>
+                  <label className="block">
+                    <span className={ETIQUETA}>¿Para qué hora?</span>
+                    <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={CAMPO} />
+                    <span className="mt-1 block text-xs font-semibold text-cocoa/60">Déjala vacía si es lo antes posible.</span>
+                  </label>
+                  <label className="block">
+                    <span className={ETIQUETA}>Notas (opcional)</span>
+                    <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={3} maxLength={200} className={`${CAMPO} py-3`} placeholder="Ej. casa blanca de dos pisos; mitad mango habanero y mitad BBQ" />
+                  </label>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -289,27 +412,27 @@ function CartSheet({ ref, cercana }: { ref: React.RefObject<HTMLDialogElement | 
             {paso === 1 ? (
               <>
                 {sinSalsa > 0 && <p className="mb-2 text-center text-sm font-bold text-ember">Falta elegir salsa en {sinSalsa === 1 ? '1 producto' : `${sinSalsa} productos`}.</p>}
-                <button
-                  type="button"
-                  disabled={sinSalsa > 0}
-                  onClick={() => setPaso(2)}
-                  className={`flex min-h-14 w-full items-center justify-center rounded-full bg-ember text-lg font-extrabold uppercase text-white hover:bg-flame disabled:cursor-not-allowed disabled:opacity-50 ${PRESS} ${FOCUS}`}
-                >
+                <button type="button" disabled={sinSalsa > 0} onClick={() => setPaso(2)} className={`${BOTON} bg-ember hover:bg-flame disabled:cursor-not-allowed disabled:opacity-50`}>
                   Continuar
                 </button>
               </>
             ) : listo ? (
               <a
-                href={wa}
-                target="_blank"
-                rel="noreferrer"
+                href={href}
+                target={domicilio ? '_blank' : undefined}
+                rel={domicilio ? 'noreferrer' : undefined}
                 onClick={() => setPaso('enviado')}
-                className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#15803d] text-lg font-extrabold uppercase text-white hover:bg-[#166534] ${PRESS} ${FOCUS}`}
+                className={`${BOTON} ${domicilio ? 'bg-[#15803d] hover:bg-[#166534]' : 'bg-ember hover:bg-flame'}`}
               >
-                Enviar por WhatsApp
+                {domicilio ? 'Enviar por WhatsApp' : (
+                  <>
+                    <Svg d={ICON.phone} className="size-6 shrink-0" />
+                    <span className="text-left leading-none"><span className="block text-xs font-bold text-white/80">Llamar para pedir a</span>{listo.name}</span>
+                  </>
+                )}
               </a>
             ) : (
-              <p className="text-center text-sm font-bold text-ember">{s ? 'Escribe tu nombre para enviar el pedido.' : 'Elige la sucursal donde recoges.'}</p>
+              <p className="text-center text-sm font-bold text-ember">{falta}</p>
             )}
           </footer>
         )}

@@ -1,12 +1,14 @@
 // "Ver qué lleva": el plato entra y se arma, los ingredientes aparecen uno a uno y se recorren solos;
 // con flechas (o deslizando) pasas al siguiente producto y lo agregas al pedido desde ahí.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { views } from '@/menu'
+import { views, type Ingrediente, type View } from '@/menu'
 import type { Menu } from '@/sheet'
 import { conSalsa, opciones, useCart, type Opcion } from '@/pedido'
 import { FOCUS, ICON, PRESS, Svg, money, reduced, stagger } from '@/ui'
 
 const NOMBRES = Object.keys(views)
+// Los ingredientes marcados en la foto van primero en lleva: su número es su lugar en la lista.
+const puntos = (v: View) => v.lleva.filter((g) => g.x !== undefined) as Required<Ingrediente>[]
 const VistaCtx = createContext<(name: string) => void>(() => {})
 
 export function VistaProvider({ menu, children }: { menu: Menu; children: ReactNode }) {
@@ -65,13 +67,15 @@ const BTN_ICON = `grid size-11 place-items-center rounded-full bg-cocoa/[0.06] h
 
 function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: number; dir: number; menu: Menu; ir: (d: number) => void; cerrar: () => void }) {
   const v = views[name]
+  const spots = puntos(v)
   const { kicker, desc, ops } = pedirDe(name, menu)
-  const lleva = conSalsa(`${name} ${desc ?? ''}`)
+  const pideSalsa = conSalsa(`${name} ${desc ?? ''}`)
   const { agregar, abrir } = useCart()
   const [run, setRun] = useState(0) // cambia para volver a armar el plato
   const [on, setOn] = useState<number | null>(null)
   const [op, setOp] = useState(0)
   const [salsa, setSalsa] = useState('')
+  const [cambios, setCambios] = useState<string[]>([])
   const [qty, setQty] = useState(1)
   const [ok, setOk] = useState(false)
   const tour = useRef<number[]>([])
@@ -80,8 +84,8 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
   // Recorrido automático: cuando el plato termina de armarse, marca cada ingrediente uno por uno.
   useEffect(() => {
     if (reduced()) return
-    const n = v.spots.length
-    tour.current = [...v.spots.map((_, k) => window.setTimeout(() => setOn(k), 1200 + k * 1300)), window.setTimeout(() => setOn(null), 1200 + n * 1300)]
+    const n = puntos(v).length
+    tour.current = [...Array.from({ length: n }, (_, k) => window.setTimeout(() => setOn(k), 1200 + k * 1300)), window.setTimeout(() => setOn(null), 1200 + n * 1300)]
     return () => tour.current.forEach(clearTimeout)
   }, [run, v])
   const tocar = (k: number | null) => { tour.current.forEach(clearTimeout); setOn(k) }
@@ -89,7 +93,7 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
 
   return (
     <div className="grid h-full grid-rows-[auto_1fr] sm:block">
-      <header className="flex items-center gap-2 px-4 py-3 sm:absolute sm:inset-x-0 sm:top-0 sm:z-10">
+      <header className="flex items-center gap-2 px-4 py-3 sm:absolute sm:inset-x-0 sm:top-0 sm:z-20 sm:rounded-t-[2rem] sm:bg-white">
         <button type="button" onClick={() => ir(-1)} autoFocus={dir < 0} aria-label="Producto anterior" className={BTN_ICON}><Svg d={ICON.prev} className="size-5" /></button>
         <span className="w-12 text-center text-sm font-bold tabular-nums text-cocoa/60">{pos + 1} / {NOMBRES.length}</span>
         <button type="button" onClick={() => ir(1)} autoFocus={dir > 0} aria-label="Producto siguiente" className={BTN_ICON}><Svg d={ICON.next} className="size-5" /></button>
@@ -98,9 +102,9 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
       </header>
 
       <div className="overflow-y-auto pb-24 sm:grid sm:pb-0 sm:max-h-[calc(100dvh-2rem)] sm:grid-cols-[1.15fr_1fr]">
-        {/* Escenario: se desliza a los lados para cambiar de producto */}
+        {/* Escenario: se desliza a los lados para cambiar de producto. En compu se queda a la vista mientras bajas por la lista */}
         <div
-          className="relative grid touch-pan-y place-items-center bg-white px-4 pb-6 sm:pt-16"
+          className="relative grid touch-pan-y place-items-center bg-white px-4 pb-6 sm:sticky sm:top-0 sm:self-start sm:pt-16"
           onPointerDown={(e) => { toque.current = e.clientX }}
           onPointerUp={(e) => {
             const dx = toque.current === null ? 0 : e.clientX - toque.current
@@ -110,7 +114,7 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
         >
           <div key={run} className="plato-in relative w-full max-w-lg">
             <img src={v.src} alt={v.alt} draggable={false} className="block w-full" />
-            {v.spots.map((s, k) => (
+            {spots.map((s, k) => (
               <button
                 key={s.label}
                 type="button"
@@ -126,16 +130,16 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
             {on !== null && (
               <p
                 key={on}
-                className={`spot-tip pointer-events-none absolute z-10 hidden max-w-[14rem] rounded-2xl bg-cocoa px-3 py-2 text-sm font-extrabold text-white shadow-xl sm:block ${v.spots[on].x > 55 ? '-translate-x-full' : ''}`}
-                style={{ left: `calc(${v.spots[on].x}% ${v.spots[on].x > 55 ? '- 1.75rem' : '+ 1.75rem'})`, top: `calc(${v.spots[on].y}% - 1.1rem)` }}
+                className={`spot-tip pointer-events-none absolute z-10 hidden max-w-[14rem] rounded-2xl bg-cocoa px-3 py-2 text-sm font-extrabold text-white shadow-xl sm:block ${spots[on].x > 55 ? '-translate-x-full' : ''}`}
+                style={{ left: `calc(${spots[on].x}% ${spots[on].x > 55 ? '- 1.75rem' : '+ 1.75rem'})`, top: `calc(${spots[on].y}% - 1.1rem)` }}
               >
-                {v.spots[on].label}
+                {spots[on].label}
               </p>
             )}
           </div>
           {/* En celular la etiqueta va abajo del plato para no taparlo */}
           <p aria-live="polite" className="min-h-6 text-center text-sm font-extrabold text-cocoa sm:hidden">
-            {on !== null && <><span className="text-ember">{on + 1}.</span> {v.spots[on].label}</>}
+            {on !== null && <><span className="text-ember">{on + 1}.</span> {spots[on].label}</>}
           </p>
         </div>
 
@@ -148,20 +152,33 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
 
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Lo que lleva</p>
-            <ol className="grid gap-2">
-              {v.spots.map((s, k) => (
-                <li key={s.label} className="lleva-in" style={stagger(k)}>
-                  <button
-                    type="button"
-                    onClick={() => tocar(k)}
-                    className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-bold ${PRESS} ${FOCUS} ${on === k ? 'bg-ember text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}
-                  >
-                    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-black ${on === k ? 'bg-white text-ember' : 'bg-ember text-white'}`}>{k + 1}</span>
-                    {s.label}
-                  </button>
-                </li>
-              ))}
-            </ol>
+            {/* Sin recuadros: la foto recortada sobre el blanco; el que está marcado crece y se pone rojo */}
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+              {v.lleva.map((g, k) => {
+                const punto = k < spots.length
+                const fila = 'flex min-h-16 w-full items-center gap-3 text-left text-sm font-bold leading-tight'
+                const cara = (
+                  <>
+                    <span className="relative shrink-0">
+                      <img src={g.img} alt="" width={160} height={160} draggable={false} className={`size-14 object-contain transition-[scale] duration-200 ease-snap ${on === k ? 'scale-110' : ''}`} />
+                      {punto && (
+                        <span className={`absolute -left-1 -top-1 grid size-5 place-items-center rounded-full text-[0.65rem] font-black text-white ring-2 ring-white ${on === k ? 'bg-cocoa' : 'bg-ember'}`}>{k + 1}</span>
+                      )}
+                    </span>
+                    {g.label}
+                  </>
+                )
+                return (
+                  <li key={g.label} className="lleva-in" style={stagger(k)}>
+                    {punto ? (
+                      <button type="button" onClick={() => tocar(k)} className={`${fila} rounded-2xl ${PRESS} ${FOCUS} ${on === k ? 'text-ember' : 'hover:text-ember'}`}>{cara}</button>
+                    ) : (
+                      <div className={fila}>{cara}</div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </div>
 
           {opcion && (
@@ -179,7 +196,7 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
                   </div>
                 </fieldset>
               )}
-              {lleva && (
+              {pideSalsa && (
                 <fieldset>
                   <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Tu salsa</legend>
                   <div className="flex flex-wrap gap-1.5">
@@ -194,6 +211,19 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
                   </div>
                 </fieldset>
               )}
+              {v.cambios && (
+                <fieldset>
+                  <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">¿Algún cambio?</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {v.cambios.map((x) => (
+                      <button key={x} type="button" aria-pressed={cambios.includes(x)} onClick={() => setCambios((c) => (c.includes(x) ? c.filter((y) => y !== x) : [...c, x]))}
+                        className={`min-h-11 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS} ${cambios.includes(x) ? 'bg-cocoa text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}>
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               {/* En celular el botón de agregar queda fijo abajo mientras recorres el producto */}
               <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-cocoa/10 bg-white px-5 py-3 sm:static sm:border-0 sm:p-0">
                 <div className="flex items-center rounded-full bg-paper">
@@ -203,7 +233,7 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
                 </div>
                 <button
                   type="button"
-                  onClick={() => { agregar({ name, opcion: opcion.label, price: opcion.price, salsa, conSalsa: lleva }, qty); setOk(true) }}
+                  onClick={() => { agregar({ name, opcion: opcion.label, price: opcion.price, salsa, conSalsa: pideSalsa, nota: v.cambios?.filter((x) => cambios.includes(x)).join(', ') }, qty); setOk(true) }}
                   className={`flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-base font-extrabold uppercase text-white shadow-lg shadow-ember/30 ${PRESS} ${FOCUS} ${ok ? 'bg-cocoa' : 'bg-ember hover:bg-flame'}`}
                 >
                   <Svg d={ok ? ICON.check : ICON.plus} />

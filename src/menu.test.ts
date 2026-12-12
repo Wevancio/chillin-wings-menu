@@ -1,9 +1,10 @@
 // Lo que mueve dinero: precios que llegan de la hoja y el pedido que se manda por WhatsApp.
 // También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
 import { expect, test } from 'vitest'
-import { personas } from '@/menu'
+import { conTel, masCercana, personas, sucursales } from '@/menu'
 import { mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
+import { limpiar } from '@/ubicacion'
 
 const CSV = [
   'Sección,Nombre,Precio,Descripción,Etiqueta,Visible',
@@ -70,11 +71,30 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   const lineas: Linea[] = [
     { id: '1', name: 'Paquete 3', opcion: '', price: 1050, qty: 2, salsa: '', conSalsa: false },
     { id: '2', name: 'Wings', opcion: '6 pzas', price: 115, qty: 1, salsa: 'BBQ', conSalsa: true },
+    { id: '3', name: 'Panchas Especiales', opcion: '', price: 180, qty: 1, salsa: 'Mango', conSalsa: true, nota: ' sin tocino ' },
+    { id: '4', name: 'Orden de papas', opcion: '', price: 95, qty: 1, salsa: '', conSalsa: false, nota: 'bien doradas' },
   ]
-  expect(total(lineas)).toBe(2215)
-  const texto = mensaje(lineas, { sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '' })
+  expect(total(lineas)).toBe(2490)
+  const texto = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '' })
+  expect(texto).toContain('Quiero pedir a domicilio')
   expect(texto).toContain('• 2 × Paquete 3: $2,100')
   expect(texto).toContain('• 1 × Wings 6 pzas (salsa BBQ): $115')
-  expect(texto).toContain('Total: $2,215')
-  expect(texto).toContain('Recoger: Lo antes posible')
+  expect(texto).toContain('• 1 × Panchas Especiales (salsa Mango, sin tocino): $180')
+  expect(texto).toContain('• 1 × Orden de papas (bien doradas): $95')
+  expect(texto).toContain('Total: $2,490')
+  expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja')
+  expect(texto).toContain('Hora: Lo antes posible')
+})
+
+test('sucursal más cercana: para llamar o recoger solo cuentan las que tienen teléfono', () => {
+  const squadra = sucursales.find((s) => !s.tel)!
+  expect(sucursales[masCercana(squadra)]).toBe(squadra)
+  expect(conTel[masCercana(squadra, conTel)].tel).toBeTruthy()
+})
+
+test('la dirección escrita se busca sin números ni "calle", "col."…', () => {
+  expect(limpiar('Calle Sonora 120, Col. Kennedy')).toBe('Sonora, Kennedy')
+  expect(limpiar('C. Elías 1730, Colonia 5 de Mayo')).toBe('Elías, 5 de Mayo') // "5 de" es parte del nombre
+  expect(limpiar('Av. Obregón #45 int. 3, Centro')).toBe('Obregón, Centro')
+  expect(limpiar('123')).toBe('')
 })

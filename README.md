@@ -2,13 +2,13 @@
 
 Menú en línea de Chillin Wings (Nogales, Sonora, desde 2010): React + Tailwind v4, publicado en GitHub Pages.
 
-- `/` — el menú: paquetes, wings, salsas, sides, postres, bebidas y sucursales con mapa. Cada producto se puede ver por dentro ("Ver qué lleva") y pedir para llevar: el pedido se arma en el teléfono y se manda por WhatsApp a la sucursal elegida.
+- `/` — el menú: paquetes, wings, salsas, sides, postres, bebidas y sucursales con mapa. Cada producto se puede ver por dentro ("Ver qué lleva") y pedir: el pedido se arma en el teléfono. A domicilio se manda por WhatsApp al número de la sucursal principal (el único), con la dirección y la sucursal más cercana; para recoger, el cliente llama a su sucursal más cercana. La más cercana sale del GPS o, si no lo da, de la dirección que escribe (se busca en Photon/OpenStreetMap, sin el número de casa).
 - `/v2/` — versión 2: HTML estático (Hallmark, tema Sticker).
 
 ## Dónde se cambia qué
 
 - **Precios, platillos y salsas:** en la hoja de Google "Chillin Wings · Menú". La página la lee al abrir; precio vacío = "En sucursal", `no` en la columna Visible lo oculta. Si la hoja falla, se usa el menú guardado en `src/menu.ts`.
-- **Fotos:** `public/img/menu` (miniaturas por nombre exacto del producto, en `src/menu.ts`), `public/img/productos` ("Ver qué lleva"), `public/img/salsas` (vasitos). Al cambiar una foto, sube el `?v=` en `src/menu.ts`.
+- **Fotos:** `public/img/menu` (miniaturas por nombre exacto del producto, en `src/menu.ts`), `public/img/productos` ("Ver qué lleva"), `public/img/ingredientes` (lo que lleva cada uno), `public/img/salsas` (vasitos). Al cambiar una foto, sube el `?v=` en `src/menu.ts`.
 - **Sucursales, horarios y WhatsApp:** `src/menu.ts`.
 
 ## Correr en local

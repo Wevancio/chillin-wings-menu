@@ -6,58 +6,46 @@ export const floating = {
   boneless: { src: `${import.meta.env.BASE_URL}img/boneless-flotando.webp`, alt: 'Canasta de boneless con zanahoria, apio y ranch', width: 1100, height: 907 },
 }
 
-// Vista de producto: foto de estudio con puntos (x, y en % de la foto) que dicen lo que lleva.
+// Vista de producto: foto de estudio y lo que lleva, uno por uno con su foto (public/img/ingredientes: hechas con
+// Magnific a partir de recortes de estas fotos; ranch, queso y salsa son los vasitos). Los que tienen x, y (en % de
+// la foto) llevan su número marcado en ella. cambios: lo que se puede pedir distinto; llega como nota del pedido.
 // shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.
-export type View = { src: string; alt: string; spots: { x: number; y: number; label: string }[] }
-const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp`
+export type Ingrediente = { label: string; img: string; x?: number; y?: number }
+export type View = { src: string; alt: string; lleva: Ingrediente[]; cambios?: string[] }
+const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp?v=2`
+const ing = (label: string, f: string, x?: number, y?: number): Ingrediente => ({ label, img: `${import.meta.env.BASE_URL}img/ingredientes/${f}.webp`, x, y })
+const SIN = ['sin queso', 'sin ranch', 'sin tocino']
 
 export const views: Record<string, View> = {
-  Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', spots: [
-    { x: 36.7, y: 63.2, label: 'Alitas bañadas en salsa' },
-    { x: 61.1, y: 53.9, label: 'Elige tu salsa, de suave a Habanero' },
+  Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', lleva: [ing('Alitas', 'alitas', 36.7, 63.2), ing('Tu salsa', 'salsa', 61.1, 53.9)] },
+  Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', lleva: [
+    ing('Boneless en tu salsa', 'boneless', 50, 60), ing('Ranch', 'ranch', 56, 46), ing('Zanahoria', 'zanahoria', 36.7, 62), ing('Apio', 'apio', 63, 68),
   ] },
-  Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', spots: [
-    { x: 50, y: 60, label: 'Boneless en tu salsa' },
-    { x: 56, y: 46, label: 'Aderezo ranch' },
-    { x: 36.7, y: 62, label: 'Zanahoria' },
-    { x: 63, y: 68, label: 'Apio' },
+  'Dedos de queso': { src: prod('dedos'), alt: 'Dedos de queso con ranch', lleva: [ing('Dedos de queso', 'dedos', 51, 57), ing('Ranch', 'ranch', 47.5, 77.5)] },
+  'Ensalada Boneless': { src: prod('ensalada'), alt: 'Ensalada con boneless, jamón, queso y tocino', lleva: [
+    ing('Lechuga', 'lechuga', 34.7, 40), ing('Boneless en tu salsa', 'boneless', 52, 60), ing('Queso', 'queso-cubos', 49.8, 44.2),
+    ing('Jamón', 'jamon', 39.6, 55), ing('Tocino', 'tocino', 65, 52.3), ing('Ranch, encima o aparte', 'ranch', 43.4, 75),
+    ing('Piña', 'pina'), ing('Zanahoria', 'zanahoria'),
+  ], cambios: ['con pollo a la parrilla', 'ranch aparte', 'sin tocino', 'sin jamón', 'sin piña', 'sin queso', 'sin zanahoria'] },
+  Panchas: { src: prod('panchas'), alt: 'Panchas: papas con queso, ranch y tocino', lleva: [
+    ing('Papas sazonadas', 'papas', 30, 67.1), ing('Queso', 'queso', 44.4, 50), ing('Ranch', 'ranch', 41.1, 76.3), ing('Tocino', 'tocino', 50, 36.8),
+    ing('Tu salsa', 'salsa'),
+  ], cambios: SIN },
+  'Panchas Especiales': { src: prod('panchas-especiales'), alt: 'Panchas Especiales con boneless en salsa', lleva: [
+    ing('Papas sazonadas', 'papas', 57, 76), ing('Queso', 'queso', 33, 70), ing('Ranch', 'ranch', 47, 62), ing('Tocino', 'tocino', 56, 40),
+    ing('Trocitos de boneless', 'boneless', 40, 47), ing('Tu salsa', 'salsa'),
+  ], cambios: SIN },
+  'Panchas Familiares': { src: prod('panchas-familiares'), alt: 'Charola familiar de panchas con boneless', lleva: [
+    ing('Papas sazonadas', 'papas', 50, 78), ing('Queso', 'queso', 20, 56), ing('Ranch', 'ranch', 36, 62), ing('Tocino', 'tocino', 47, 37),
+    ing('Trocitos de boneless', 'boneless', 60, 55), ing('Tu salsa', 'salsa'),
+  ], cambios: SIN },
+  'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', lleva: [
+    ing('6 alitas en tu salsa', 'alitas', 25.6, 67.1), ing('4 aros de cebolla', 'aros', 55.6, 78.9), ing('2 dedos de queso', 'dedos', 71.1, 57.9),
+    ing('Zanahoria', 'zanahoria', 51, 62), ing('Apio', 'apio', 59, 49),
   ] },
-  'Dedos de queso': { src: prod('dedos'), alt: 'Dedos de queso con ranch', spots: [
-    { x: 51, y: 57, label: 'Dedos de queso empanizados' },
-    { x: 47.5, y: 77.5, label: 'Ranch para acompañar' },
-  ] },
-  'Ensalada Boneless': { src: prod('ensalada'), alt: 'Ensalada con boneless, jamón y queso', spots: [
-    { x: 52, y: 58, label: 'Boneless en salsa' },
-    { x: 22.2, y: 76.3, label: 'Lechuga fresca' },
-    { x: 37, y: 52, label: 'Jamón y queso' },
-  ] },
-  Panchas: { src: prod('panchas'), alt: 'Panchas: papas con queso, ranch y tocino', spots: [
-    { x: 30, y: 67.1, label: 'Papas sazonadas' },
-    { x: 44.4, y: 50, label: 'Queso' },
-    { x: 41.1, y: 76.3, label: 'Ranch' },
-    { x: 50, y: 36.8, label: 'Tocino' },
-  ] },
-  'Panchas Especiales': { src: prod('panchas-especiales'), alt: 'Panchas Especiales con boneless en salsa', spots: [
-    { x: 52.2, y: 36.8, label: 'Trocitos de boneless en salsa' },
-    { x: 58.9, y: 60.5, label: 'Ranch y tocino' },
-    { x: 38.9, y: 67.1, label: 'Papas sazonadas con queso' },
-  ] },
-  'Panchas Familiares': { src: prod('panchas-familiares'), alt: 'Charola familiar de panchas con boneless', spots: [
-    { x: 50, y: 50, label: 'Tamaño familiar: 3 a 5 personas' },
-    { x: 66.7, y: 63.2, label: 'Boneless en salsa' },
-    { x: 31.1, y: 67.1, label: 'Papas con queso, ranch y tocino' },
-  ] },
-  'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', spots: [
-    { x: 25.6, y: 67.1, label: '6 alitas en salsa' },
-    { x: 55.6, y: 78.9, label: '4 aros de cebolla' },
-    { x: 71.1, y: 57.9, label: '2 dedos de queso' },
-    { x: 55.6, y: 51.3, label: 'Zanahoria y apio' },
-  ] },
-  'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', spots: [
-    { x: 34.4, y: 76.3, label: '150 g de boneless' },
-    { x: 21.1, y: 55.3, label: '2 dedos de queso' },
-    { x: 70, y: 67.1, label: 'Papas sazonadas' },
-    { x: 45.6, y: 47.4, label: 'Zanahoria y apio' },
+  'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', lleva: [
+    ing('150 g de boneless', 'boneless-natural', 34.4, 76.3), ing('2 dedos de queso', 'dedos', 21.1, 55.3), ing('Papas sazonadas', 'papas', 70, 67.1),
+    ing('Zanahoria', 'zanahoria', 40, 58), ing('Apio', 'apio', 47, 46),
   ] },
 }
 
@@ -142,7 +130,7 @@ export const sides: Item[] = [
   { name: 'Panchas', price: 125, desc: 'Papas sazonadas con queso, ranch y tocino, con tu salsa preferida.' },
   { name: 'Panchas Especiales', price: 198, desc: 'La especialidad de la casa: papas con queso, ranch, tocino y trocitos de boneless bañados en tu salsa.', tag: 'De la casa' },
   { name: 'Panchas Familiares', price: 530, desc: 'Las Especiales en tamaño familiar (3 a 5 personas).' },
-  { name: 'Ensalada Boneless', price: 153, desc: 'Lechuga, zanahoria, piña, jamón, queso y boneless en salsa al gusto. Opcional pechuga a la parrilla.' },
+  { name: 'Ensalada Boneless', price: 153, desc: 'Lechuga, boneless en tu salsa, queso, piña, jamón, tocino, zanahoria y ranch (encima o aparte). También la hacemos con pollo a la parrilla.' },
   { name: 'Sampler', price: 530, desc: 'Una probadita de todo: boneless, 12 alitas, 6 dedos de queso, 6 aros de cebolla y papas.', tag: 'Para compartir' },
   { name: 'Orden de papas', price: 95, desc: '½ orden $55' },
   { name: 'Papas con queso', price: 105 },
@@ -152,9 +140,7 @@ export const sides: Item[] = [
 ]
 
 export const postres: Item[] = [
-  { name: 'Chocoflan', price: 90 },
   { name: 'Cheesecake', price: 90 },
-  { name: 'Pastel de zanahoria', price: 90 },
   { name: 'Pastel de chocolate', price: 90 },
 ]
 
@@ -170,24 +156,26 @@ export const bebidas: Item[] = [
   { name: 'Té Arizona', price: 42 },
 ]
 
-// Coordenadas tomadas de la ficha de cada sucursal en Google Maps.
-// tel: número para Llamar cuando no es el mismo del WhatsApp (Hermosillo: WhatsApp 631 198 5510, publicación de jun 2026).
+// Coordenadas tomadas de la ficha de cada sucursal en Google Maps; horarios y teléfonos de sus publicaciones de
+// Instagram ("Conoce nuestras sucursales" y "Horarios"). tel: número para Llamar a esa sucursal, con 52 al inicio.
 // mapa: qué buscar en el mapa cuando "Chillin Wings, <dirección>" no da con la sucursal.
-// whatsapp: número que recibe los pedidos para llevar (y el de Llamar), con 52 al inicio.
-// Tomados de sus publicaciones de Instagram ("Conoce nuestras sucursales" y "Horarios").
-// Vacío = los pedidos llegan a WHATSAPP_GENERAL.
-export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; whatsapp: string; tel?: string; mapa?: string }
+export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; tel?: string; mapa?: string }
 export const sucursales: Sucursal[] = [
-  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, whatsapp: '526311985510', tel: '526313145324' },
-  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, whatsapp: '526311629142' },
-  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, whatsapp: '526311588287' },
+  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, tel: '526313145324' },
+  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, tel: '526311629142' },
+  { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, tel: '526311588287' },
   // Sin ficha propia en Google Maps: coordenadas del Coliseo Taurino; horario y teléfono de su publicación de feb 2024.
-  { name: 'Coliseo Taurino', address: 'Calle de la Fuente 3, Col. Moderna, Heroica Nogales, Son.', hours: ['Lunes: cerrado', 'Martes a domingo: 5:00 PM a 10:30 PM'], lat: 31.3067295, lng: -110.9443587, whatsapp: '526311728933', mapa: '31.3067295,-110.9443587' },
+  { name: 'Coliseo Taurino', address: 'Calle de la Fuente 3, Col. Moderna, Heroica Nogales, Son.', hours: ['Lunes: cerrado', 'Martes a domingo: 5:00 PM a 10:30 PM'], lat: 31.3067295, lng: -110.9443587, tel: '526311728933', mapa: '31.3067295,-110.9443587' },
+  // Dentro del club de pádel: dirección y coordenadas de la ficha del club. Falta su horario.
+  { name: 'Squadra Padel Club', address: 'Blvd. de los Cedros 2, Zona Industrial, 84094 Heroica Nogales, Son.', hours: [], lat: 31.2767521, lng: -110.947005, mapa: 'SQUADRA Padel Club, Blvd. de los Cedros 2, Heroica Nogales, Son.' },
 ]
-// Teléfono de la página oficial de Facebook (el mismo del botón Llamar).
-export const WHATSAPP_GENERAL = '526313145324'
+// Las que reciben llamadas: para recoger y para llamar, el cliente va con la más cercana de estas.
+export const conTel = sucursales.filter((s): s is Sucursal & { tel: string } => !!s.tel)
+// El único WhatsApp, el de la sucursal principal (lo aclaró el restaurante en dic 2026): recibe los pedidos a
+// domicilio, y el mensaje dice la sucursal más cercana al cliente.
+export const WHATSAPP = '526311985510'
 
-type Punto = { lat: number; lng: number }
+export type Punto = { lat: number; lng: number }
 // Distancia en línea recta (haversine), en km.
 export function km(a: Punto, b: Punto) {
   const r = Math.PI / 180
@@ -195,5 +183,9 @@ export function km(a: Punto, b: Punto) {
   return 12742 * Math.asin(Math.sqrt(h))
 }
 // Índice de la sucursal más cercana al punto.
-export const masCercana = (p: Punto, lista = sucursales) =>
+export const masCercana = (p: Punto, lista: Sucursal[] = sucursales) =>
   lista.reduce((best, s, i) => (km(p, s) < km(p, lista[best]) ? i : best), 0)
+export const fmtKm = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`)
+export const comoLlegar = (s: Punto) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`
+// 526311629142 → 631 162 9142
+export const fmtTel = (t: string) => t.slice(2).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3')
