@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, masCercana, personas, sucursales, views, type Item } from '@/menu'
+import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
 import { AddButton, CartProvider, PedirButton, conSalsa, opciones, useCart } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
 import { donde, useUbicacion, type UbicacionApi } from '@/ubicacion'
@@ -18,6 +18,7 @@ const NAV = [
 
 const IG = 'https://www.instagram.com/chillinwingsnogales/'
 const FB = 'https://www.facebook.com/chillinwingsnogales'
+const YEAR = new Date().getFullYear()
 
 
 // Foto del producto; si aún no hay, un recuadro que lo dice. alt vacío: el nombre ya va junto a ella.
@@ -601,19 +602,63 @@ export default function App() {
       </div>
     </main>
 
-      {/* FOOTER: el espacio de abajo deja libre la barra flotante del pedido */}
-      <footer className="bg-cocoa px-5 pb-28 pt-14 text-center text-white">
-        <img src={logo} alt="Chillin Wings" width={320} height={320} loading="lazy" className="mx-auto size-32" />
-        <p className="mx-auto mt-4 max-w-xs text-sm font-medium text-white/80">
-          {tuya ? `Tu sucursal más cercana: ${tuya.name}.` : 'Llama a tu sucursal más cercana.'} Nogales, Sonora · desde 2010.
-        </p>
-        <a href={llamar} className={`mt-6 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-display text-lg font-extrabold tabular-nums text-ember hover:bg-paper ${PRESS} ${FOCUS}`}>
-          {tuya ? `Llamar · ${fmtTel(tuya.tel)}` : 'Ver sucursales'}
-        </a>
-        <div className="mt-3 flex justify-center gap-3">
-          <a href={IG} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full bg-ember px-6 text-sm font-extrabold uppercase hover:bg-flame ${PRESS} ${FOCUS}`}>Instagram</a>
-          <a href={FB} target="_blank" rel="noreferrer" className={`inline-flex min-h-12 items-center rounded-full bg-white/10 px-6 text-sm font-extrabold uppercase hover:bg-white/20 ${PRESS} ${FOCUS}`}>Facebook</a>
+      {/* FOOTER: cómo pedir. A domicilio, solo por WhatsApp al número principal; para recoger, se llama a la sucursal
+          (marca la más cercana si ya sabemos dónde está el cliente). El espacio de abajo deja libre la barra del pedido. */}
+      <footer className="bg-cocoa px-5 pb-28 pt-16 text-white">
+        <div className="mx-auto grid max-w-5xl gap-12 md:grid-cols-2 lg:grid-cols-[0.9fr_1fr_1fr] lg:gap-10">
+          <div className="md:col-span-2 lg:col-span-1">
+            <img src={logotipo} alt="Chillin Wings" width={560} height={354} loading="lazy" className="h-auto w-60" />
+            <p className="mt-4 max-w-xs text-sm font-medium text-white/75">
+              Alitas, boneless y panchas bañadas en salsas de la casa. Nogales, Sonora, desde 2010.
+            </p>
+            <div className="mt-5 flex gap-2">
+              {[[IG, 'Instagram', ICON.instagram], [FB, 'Facebook', ICON.facebook]].map(([href, label, d]) => (
+                <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} title={label} className={`grid size-12 place-items-center rounded-full bg-white/10 hover:bg-white/20 ${PRESS} ${FOCUS}`}>
+                  <Svg d={d} className="size-5" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <section aria-labelledby="pie-domicilio">
+            <p className="font-script text-2xl text-sun">te lo llevamos</p>
+            <h2 id="pie-domicilio" className="font-display text-3xl font-black uppercase leading-none">A domicilio</h2>
+            <p className="mt-3 max-w-xs text-sm font-medium text-white/75">Solo por WhatsApp, al número de nuestra sucursal principal.</p>
+            <a href={`https://wa.me/${WHATSAPP}`} target="_blank" rel="noreferrer" className={`mt-4 flex w-fit items-center gap-3 rounded-full py-1 pr-3 font-display text-2xl font-black tabular-nums hover:text-sun ${FOCUS}`}>
+              <span className="grid size-11 place-items-center rounded-full bg-[#15803d]"><Svg d={ICON.chat} className="size-5" /></span>
+              <span><span className="sr-only">WhatsApp </span>{fmtTel(WHATSAPP)}</span>
+            </a>
+            <PedirButton className={`mt-4 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember hover:bg-paper ${PRESS} ${FOCUS}`} />
+          </section>
+
+          <section aria-labelledby="pie-recoger">
+            <p className="font-script text-2xl text-sun">pasa por él</p>
+            <h2 id="pie-recoger" className="font-display text-3xl font-black uppercase leading-none">Para recoger</h2>
+            <p className="mt-3 max-w-xs text-sm font-medium text-white/75">Llama a tu sucursal más cercana y pasa por tu pedido.</p>
+            <ul className="mt-2 divide-y divide-white/10">
+              {conTel.map((b) => (
+                <li key={b.name}>
+                  <a href={`tel:+${b.tel}`} className={`group flex items-center gap-3 rounded-xl py-2.5 ${FOCUS}`}>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10 transition-colors group-hover:bg-ember"><Svg d={ICON.phone} /></span>
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-extrabold uppercase">
+                        <span><span className="sr-only">Llamar a </span>{b.name}</span>
+                        {b === tuya && <span className="rounded-full bg-gold px-2 py-0.5 text-[0.6875rem] text-cocoa">La más cercana</span>}
+                      </span>
+                      <span className="block text-sm font-semibold tabular-nums text-white/70 group-hover:text-sun">{fmtTel(b.tel)}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <a href="#sucursales" className={`mt-2 inline-flex min-h-11 items-center gap-1 rounded-full text-sm font-extrabold uppercase text-sun underline-offset-4 hover:underline ${FOCUS}`}>
+              Horarios y cómo llegar <Svg d={ICON.next} />
+            </a>
+          </section>
         </div>
+        <p className="mx-auto mt-14 max-w-5xl border-t border-white/10 pt-6 text-xs font-semibold text-white/60">
+          © {YEAR} Chillin Wings · Nogales, Sonora
+        </p>
       </footer>
     </VistaProvider>
     </CartProvider>

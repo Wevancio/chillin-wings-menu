@@ -1,4 +1,6 @@
 ﻿export const logo = `${import.meta.env.BASE_URL}img/logo.webp`
+// Logotipo solo con letras para el pie (hecho con Magnific, 560x354).
+export const logotipo = `${import.meta.env.BASE_URL}img/logotipo.webp`
 export const local = { src: `${import.meta.env.BASE_URL}img/local.webp`, alt: 'Fachada de Chillin Wings con su letrero iluminado al atardecer' }
 // Canastas recortadas que flotan junto a Wings y Boneless; width/height apartan su lugar antes de que carguen.
 export const floating = {
@@ -51,7 +53,8 @@ export const views: Record<string, View> = {
 
 // Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes sin fondo de las
 // fotos de estudio; las que solo tenían foto de Instagram se rehicieron en estudio con Magnific tomándola de
-// referencia. Agua natural y las latas no tenían foto: se hicieron con Magnific con el estilo de la Limonada.
+// referencia. Agua natural, las latas, Limonada rosa, Jamaica y Horchata no tenían foto: se hicieron con Magnific
+// con el estilo de la Limonada.
 // Paquetes a 720 px de ancho, filas cuadradas de 288 px. Sin foto = "Foto pendiente".
 // ?v: sube el número al cambiar una foto para que el navegador no muestre la anterior.
 const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=6`
@@ -61,7 +64,8 @@ const FOTOS: Record<string, string> = {
   'Panchas Familiares': foto('panchas-familiares'), Sampler: foto('sampler'), 'Chillin Corns': foto('chillin-corns'),
   'Orden de papas': foto('orden-de-papas'), 'Papas con queso': foto('papas-con-queso'), 'Aros de cebolla': foto('aros-de-cebolla'),
   Chocoflan: foto('chocoflan'), Cheesecake: foto('cheesecake'), 'Pastel de zanahoria': foto('pastel-de-zanahoria'),
-  'Pastel de chocolate': foto('pastel-de-chocolate'), Limonada: foto('limonada'), 'Té de la casa': foto('te-de-la-casa'),
+  'Pastel de chocolate': foto('pastel-de-chocolate'), Limonada: foto('limonada'), 'Limonada rosa': foto('limonada-rosa'),
+  Jamaica: foto('jamaica'), Horchata: foto('horchata'), 'Té de la casa': foto('te-de-la-casa'),
   'Agua natural': foto('agua-natural'), 'Soda de bote': foto('soda-de-bote'), 'Dr. Pepper': foto('dr-pepper'), 'Té Arizona': foto('te-arizona'),
   Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
   'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Individual Boneless': foto('individual-boneless'), 'Paquete Kids': foto('kids'),
