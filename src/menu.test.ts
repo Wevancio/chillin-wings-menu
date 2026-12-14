@@ -1,10 +1,10 @@
 // Lo que mueve dinero: precios que llegan de la hoja y el pedido que se manda por WhatsApp.
 // También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { conTel, masCercana, personas, sucursales, views } from '@/menu'
 import { mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
-import { limpiar } from '@/ubicacion'
+import { calleDe, limpiar } from '@/ubicacion'
 
 const CSV = [
   'Sección,Nombre,Precio,Descripción,Etiqueta,Visible',
@@ -82,8 +82,10 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   expect(texto).toContain('• 1 × Panchas Especiales (salsa Mango, sin tocino): $180')
   expect(texto).toContain('• 1 × Orden de papas (bien doradas): $95')
   expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,510') // el envío se suma al total
-  expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja')
+  expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja') // sin GPS no va el link del mapa
   expect(texto).toContain('Hora: Lo antes posible')
+  const conGps = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '', ubicacion: { lat: 31.3, lng: -110.94 } })
+  expect(conGps).toContain('Entregar en: Navojoa 615, Kennedy\nUbicación: https://www.google.com/maps/dir/?api=1&destination=31.3,-110.94\nSucursal')
 })
 
 test('cada "Ver qué lleva" es de un producto del menú, sus fotos existen y los marcados van primero', () => {
@@ -110,4 +112,18 @@ test('la dirección escrita se busca sin números ni "calle", "col."…', () => 
   expect(limpiar('C. Elías 1730, Colonia 5 de Mayo')).toBe('Elías, 5 de Mayo') // "5 de" es parte del nombre
   expect(limpiar('Av. Obregón #45 int. 3, Centro')).toBe('Obregón, Centro')
   expect(limpiar('123')).toBe('')
+})
+
+test('con el GPS se pone solo la calle más cercana, nunca el número de la casa de al lado', async () => {
+  // Respuestas con la forma que da Photon en Nogales (dic 2026).
+  const responde = (...cosas: object[]) =>
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ features: cosas.map((properties) => ({ properties })) }) }))
+  const aqui = { lat: 31.3, lng: -110.94 }
+  responde({ type: 'other', name: 'Plaza de Toros' }, { type: 'house', name: 'Coppel', street: 'Avenida Álvaro Obregón', housenumber: '1770' })
+  expect(await calleDe(aqui)).toBe('Avenida Álvaro Obregón')
+  responde({ type: 'street', name: 'Calle Magdalena' })
+  expect(await calleDe(aqui)).toBe('Calle Magdalena')
+  responde({ type: 'other', name: 'Plaza de Toros' })
+  expect(await calleDe(aqui)).toBe('')
+  vi.unstubAllGlobals()
 })

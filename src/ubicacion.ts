@@ -33,17 +33,38 @@ export async function buscarDireccion(texto: string): Promise<(Punto & { lugar: 
   return { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], lugar: [...new Set([name, street].filter(Boolean))].join(', ') }
 }
 
+// La calle donde está el GPS, para empezar la dirección de entrega (el mismo Photon, una consulta por toque). Solo la
+// calle: el número sería el del edificio más cercano que conoce el mapa, quizá el del vecino, y en Nogales el mapa casi
+// nunca trae la colonia.
+export async function calleDe({ lat, lng }: Punto): Promise<string> {
+  const r = await fetch(`https://photon.komoot.io/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), limit: '5' })}`)
+  if (!r.ok) return ''
+  const cerca: { type?: string; name?: string; street?: string }[] = ((await r.json()).features ?? []).map((f: { properties: object }) => f.properties)
+  const f = cerca.find((x) => x.street || x.type === 'street')
+  return f?.street ?? f?.name ?? ''
+}
+
 export function useUbicacion() {
   const [yo, setYo] = useState<Ubicacion>(null)
-  const ubicar = useCallback(() => {
-    if (!navigator.geolocation) return setYo('negada')
-    setYo('buscando')
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setYo({ lat: coords.latitude, lng: coords.longitude, de: 'gps' }),
-      () => setYo('negada'),
-      { timeout: 10000, maximumAge: 300000 },
-    )
-  }, [])
+  // Además de guardarlo, devuelve el punto (null si no se pudo) para quien lo use enseguida, como el pedido.
+  const ubicar = useCallback(
+    () =>
+      new Promise<Punto | null>((listo) => {
+        const no = () => { setYo('negada'); listo(null) }
+        if (!navigator.geolocation) return no()
+        setYo('buscando')
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            const punto = { lat: coords.latitude, lng: coords.longitude }
+            setYo({ ...punto, de: 'gps' })
+            listo(punto)
+          },
+          no,
+          { timeout: 10000, maximumAge: 300000 },
+        )
+      }),
+    [],
+  )
   // Si ya la había permitido antes, se toma sola; si no, solo con el botón (nunca se pregunta de sorpresa).
   useEffect(() => {
     navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') ubicar() }, () => {})

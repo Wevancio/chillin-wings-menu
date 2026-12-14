@@ -1,9 +1,9 @@
 // Pedido: carrito guardado en el teléfono. A domicilio se manda por WhatsApp al número principal, con la sucursal más
 // cercana al cliente; para recoger, el cliente llama a su sucursal más cercana y dicta lo que armó aquí.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { comoLlegar, conTel, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Sucursal } from '@/menu'
+import { comoLlegar, conTel, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Punto, type Sucursal } from '@/menu'
 import type { Menu } from '@/sheet'
-import { donde, type UbicacionApi } from '@/ubicacion'
+import { calleDe, donde, type UbicacionApi } from '@/ubicacion'
 import { FOCUS, ICON, PRESS, Svg, money } from '@/ui'
 
 export type Opcion = { label: string; price: number }
@@ -41,7 +41,8 @@ const linea = (l: Linea) => {
 }
 
 // Mensaje de WhatsApp de un pedido a domicilio (los de recoger se piden por teléfono a la sucursal).
-export type Datos = { direccion: string; sucursal: string; nombre: string; hora: string; notas: string }
+// ubicacion: el GPS del cliente, para que el repartidor abra Google Maps y llegue directo.
+export type Datos = { direccion: string; sucursal: string; nombre: string; hora: string; notas: string; ubicacion?: Punto }
 export function mensaje(lineas: Linea[], d: Datos) {
   return [
     '¡Hola, Chillin Wings! Quiero pedir a domicilio:',
@@ -51,6 +52,7 @@ export function mensaje(lineas: Linea[], d: Datos) {
     `Envío a domicilio: ${money(ENVIO)}`,
     `Total: ${money(total(lineas) + ENVIO)}`,
     `Entregar en: ${d.direccion}`,
+    ...(d.ubicacion ? [`Ubicación: ${comoLlegar(d.ubicacion)}`] : []),
     `Sucursal más cercana: ${d.sucursal}`,
     `Nombre: ${d.nombre}`,
     `Hora: ${d.hora || 'Lo antes posible'}`,
@@ -184,6 +186,7 @@ function CartSheet({ ref, ubicacion }: { ref: React.RefObject<HTMLDialogElement 
   const [paso, setPaso] = useState<1 | 2 | 'enviado'>(1)
   const [modo, setModo] = useState<(typeof MODOS)[number][0]>('domicilio')
   const [direccion, setDireccion] = useState('')
+  const [calle, setCalle] = useState<string | null>(null) // la que se puso con el GPS; '' = el mapa no la encontró
   const [buscada, setBuscada] = useState('') // la última dirección que se buscó en el mapa
   const [elegida, setElegida] = useState('') // sucursal que el cliente eligió a mano; vacía = la más cercana
   const [nombre, setNombre] = useState('')
@@ -208,21 +211,36 @@ function CartSheet({ ref, ubicacion }: { ref: React.RefObject<HTMLDialogElement 
     setBuscada(t)
     porDireccion(t)
   }
+  // A domicilio, "Usar mi ubicación" también escribe la calle donde estás; el número y la colonia los pone el cliente.
+  const llenar = async () => {
+    const punto = p?.de === 'gps' ? p : await ubicar()
+    if (!punto) return
+    const c = await calleDe(punto).catch(() => '')
+    setCalle(c)
+    if (c) setDireccion((d) => (d.trim() ? d : `${c} `))
+  }
   const estado =
     yo === 'buscando' ? 'Buscando tu sucursal más cercana…'
     : yo === 'negada' ? 'No pudimos usar tu ubicación. Escribe tu dirección o elige tu sucursal.'
     : yo === 'no-encontrada' ? 'No encontramos esa dirección en el mapa. Elige tu sucursal más cercana.'
+    : domicilio && calle && direccion.trim() === calle ? 'Pusimos la calle donde estás (mapa © OpenStreetMap). Revisa que sea la tuya.'
+    : domicilio && calle === '' && !direccion.trim() ? 'No encontramos tu calle en el mapa. Escríbela, por favor.'
     : p?.de === 'gps' ? 'Usamos tu ubicación actual para elegir tu sucursal más cercana.'
     : p ? `Encontramos tu dirección${p.lugar ? ` cerca de ${p.lugar}` : ''} (mapa © OpenStreetMap).`
+    : domicilio ? 'Con tu ubicación llenamos tu calle y te decimos cuál es tu sucursal más cercana.'
     : 'Con tu ubicación o tu dirección te decimos cuál es tu sucursal más cercana.'
   const falta =
     domicilio && !direccion.trim() ? 'Escribe la dirección de entrega.'
+    : domicilio && direccion.trim() === calle ? 'Agrega tu número de casa y colonia.'
     : !s ? (yo === 'buscando' ? 'Buscando tu sucursal más cercana…' : domicilio ? 'Elige la sucursal más cercana a tu dirección.' : 'Elige la sucursal donde recoges.')
     : domicilio && !nombre.trim() ? 'Escribe tu nombre para enviar el pedido.'
     : ''
   const listo = !falta && s
+  // El link del mapa solo va si el cliente usó su ubicación para la dirección y no la cambió por otra: si no,
+  // llevaría al repartidor a donde estaba el cliente al pedir. calle '' = no se halló la calle, pero el GPS sí sirve.
+  const pin = p?.de === 'gps' && calle !== null && direccion.trim().startsWith(calle) ? p : undefined
   const href = !listo ? ''
-    : domicilio ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje(lineas, { direccion: direccion.trim(), sucursal: listo.name, nombre: nombre.trim(), hora, notas }))}`
+    : domicilio ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje(lineas, { direccion: direccion.trim(), sucursal: listo.name, nombre: nombre.trim(), hora, notas, ubicacion: pin }))}`
     : `tel:+${listo.tel}`
 
   return (
@@ -355,8 +373,8 @@ function CartSheet({ ref, ubicacion }: { ref: React.RefObject<HTMLDialogElement 
                   </label>
                 )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  {p?.de !== 'gps' && yo !== 'buscando' && (
-                    <button type="button" onClick={ubicar} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+                  {yo !== 'buscando' && (p?.de !== 'gps' || (domicilio && !direccion.trim())) && (
+                    <button type="button" onClick={domicilio ? llenar : ubicar} className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-cocoa/[0.06] px-4 text-sm font-extrabold uppercase hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
                       <Svg d={ICON.ubicar} />
                       Usar mi ubicación
                     </button>
