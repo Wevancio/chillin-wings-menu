@@ -1,7 +1,7 @@
 // Lo que mueve dinero: precios que llegan de la hoja y el pedido que se manda por WhatsApp.
 // También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
 import { expect, test } from 'vitest'
-import { conTel, masCercana, personas, sucursales } from '@/menu'
+import { conTel, masCercana, personas, sucursales, views } from '@/menu'
 import { mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 import { limpiar } from '@/ubicacion'
@@ -84,6 +84,19 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   expect(texto).toContain('Total: $2,490')
   expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja')
   expect(texto).toContain('Hora: Lo antes posible')
+})
+
+test('cada "Ver qué lleva" es de un producto del menú, sus fotos existen y los marcados van primero', () => {
+  const archivos = new Set(Object.keys(import.meta.glob('/public/img/**/*.webp')))
+  const archivo = (url: string) => url.replace(import.meta.env.BASE_URL, '/public/').split('?')[0]
+  const nombres = [...FALLBACK.paquetes, ...FALLBACK.sides].map((p) => p.name).concat('Wings', 'Boneless')
+  for (const [name, v] of Object.entries(views)) {
+    expect(nombres, name).toContain(name)
+    expect([v.src, ...v.lleva.map((g) => g.img)].map(archivo).filter((f) => !archivos.has(f)), name).toEqual([])
+    // El número de cada punto es su lugar en la lista: después del primero sin marcar ya no puede haber marcados.
+    const sin = v.lleva.findIndex((g) => g.x === undefined)
+    expect(sin < 0 || v.lleva.slice(sin).every((g) => g.x === undefined), name).toBe(true)
+  }
 })
 
 test('sucursal más cercana: para llamar o recoger solo cuentan las que tienen teléfono', () => {

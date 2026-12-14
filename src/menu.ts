@@ -11,6 +11,8 @@ export const floating = {
 // Vista de producto: foto de estudio y lo que lleva, uno por uno con su foto (public/img/ingredientes: hechas con
 // Magnific a partir de recortes de estas fotos; ranch, queso y salsa son los vasitos). Los que tienen x, y (en % de
 // la foto) llevan su número marcado en ella. cambios: lo que se puede pedir distinto; llega como nota del pedido.
+// Tienen vista los productos de más de un ingrediente; los de uno solo (papas, aros, postres, bebidas) no. Las
+// cantidades no van aquí: ya están en la descripción de la hoja, que la vista muestra arriba de la lista.
 // shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.
 export type Ingrediente = { label: string; img: string; x?: number; y?: number }
 export type View = { src: string; alt: string; lleva: Ingrediente[]; cambios?: string[] }
@@ -18,17 +20,44 @@ const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp?
 const ing = (label: string, f: string, x?: number, y?: number): Ingrediente => ({ label, img: `${import.meta.env.BASE_URL}img/ingredientes/${f}.webp`, x, y })
 const SIN = ['sin queso', 'sin ranch', 'sin tocino']
 
+// Las charolas de los paquetes 1 a 5 salen de la misma foto (con o sin dedos, alitas o boneless): la verdura queda
+// en el mismo lugar. El 3 y el 5 son el 2 y el 4 en grande: misma foto, lo mismo.
+const verdura = [ing('Zanahoria', 'zanahoria', 34.5, 27.5), ing('Apio', 'apio', 24.5, 25)]
+const paquete2: View = { src: prod('paquete-2'), alt: 'Charola con alitas, aros de cebolla, dedos de queso, papas, zanahoria y apio', lleva: [
+  ing('Alitas en tu salsa', 'alitas', 74, 48), ing('Aros de cebolla', 'aros', 55, 24), ing('Dedos de queso', 'dedos', 21, 47), ing('Orden de papas', 'papas', 47, 47), ...verdura,
+] }
+const paquete4: View = { src: prod('paquete-4'), alt: 'Charola con boneless, aros de cebolla, dedos de queso, papas, zanahoria y apio', lleva: [
+  ing('Boneless en tu salsa', 'boneless', 74, 48), ing('Aros de cebolla', 'aros', 55, 24), ing('Dedos de queso', 'dedos', 21, 47), ing('Orden de papas', 'papas', 47, 47), ...verdura,
+] }
+
+// En el orden del menú: con las flechas de la vista se pasa al siguiente.
 export const views: Record<string, View> = {
+  'Paquete 1': { src: prod('paquete-1'), alt: 'Charola con alitas, aros de cebolla, papas, zanahoria y apio', lleva: [
+    ing('Alitas en tu salsa', 'alitas', 74, 48), ing('Aros de cebolla', 'aros', 24, 50), ing('Orden de papas', 'papas', 47, 45), ...verdura,
+  ] },
+  'Paquete 2': paquete2,
+  'Paquete 3': paquete2,
+  'Paquete 4': paquete4,
+  'Paquete 5': paquete4,
+  'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', lleva: [
+    ing('Alitas en tu salsa', 'alitas', 25.6, 67.1), ing('Aros de cebolla', 'aros', 55.6, 78.9), ing('Dedos de queso', 'dedos', 71.1, 57.9),
+    ing('Zanahoria', 'zanahoria', 51, 62), ing('Apio', 'apio', 59, 49),
+  ] },
+  'Individual Boneless': { src: prod('individual-boneless'), alt: 'Paquete individual con boneless, aros de cebolla y dedos de queso', lleva: [
+    ing('Boneless en tu salsa', 'boneless', 40, 60), ing('Aros de cebolla', 'aros', 70, 63), ing('Dedos de queso', 'dedos', 73, 49),
+    ing('Zanahoria', 'zanahoria', 55, 52), ing('Apio', 'apio', 61, 44),
+  ] },
+  'Paquete Boneless': { src: prod('paquete-boneless'), alt: 'Canasta de boneless en salsa con papas sazonadas', lleva: [
+    ing('Boneless en tu salsa', 'boneless', 38, 60), ing('Papas sazonadas', 'papas', 64, 45),
+  ] },
+  'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', lleva: [
+    ing('Boneless', 'boneless-natural', 34.4, 76.3), ing('Dedos de queso', 'dedos', 21.1, 55.3), ing('Papas sazonadas', 'papas', 70, 67.1),
+    ing('Zanahoria', 'zanahoria', 40, 58), ing('Apio', 'apio', 47, 46),
+  ] },
   Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', lleva: [ing('Alitas', 'alitas', 36.7, 63.2), ing('Tu salsa', 'salsa', 61.1, 53.9)] },
   Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', lleva: [
     ing('Boneless en tu salsa', 'boneless', 50, 60), ing('Ranch', 'ranch', 56, 46), ing('Zanahoria', 'zanahoria', 36.7, 62), ing('Apio', 'apio', 63, 68),
   ] },
-  'Dedos de queso': { src: prod('dedos'), alt: 'Dedos de queso con ranch', lleva: [ing('Dedos de queso', 'dedos', 51, 57), ing('Ranch', 'ranch', 47.5, 77.5)] },
-  'Ensalada Boneless': { src: prod('ensalada'), alt: 'Ensalada con boneless, jamón, queso y tocino', lleva: [
-    ing('Lechuga', 'lechuga', 34.7, 40), ing('Boneless en tu salsa', 'boneless', 52, 60), ing('Queso', 'queso-cubos', 49.8, 44.2),
-    ing('Jamón', 'jamon', 39.6, 55), ing('Tocino', 'tocino', 65, 52.3), ing('Ranch, encima o aparte', 'ranch', 43.4, 75),
-    ing('Piña', 'pina'), ing('Zanahoria', 'zanahoria'),
-  ], cambios: ['con pollo a la parrilla', 'ranch aparte', 'sin tocino', 'sin jamón', 'sin piña', 'sin queso', 'sin zanahoria'] },
   Panchas: { src: prod('panchas'), alt: 'Panchas: papas con queso, ranch y tocino', lleva: [
     ing('Papas sazonadas', 'papas', 30, 67.1), ing('Queso', 'queso', 44.4, 50), ing('Ranch', 'ranch', 41.1, 76.3), ing('Tocino', 'tocino', 50, 36.8),
     ing('Tu salsa', 'salsa'),
@@ -41,23 +70,32 @@ export const views: Record<string, View> = {
     ing('Papas sazonadas', 'papas', 50, 78), ing('Queso', 'queso', 20, 56), ing('Ranch', 'ranch', 36, 62), ing('Tocino', 'tocino', 47, 37),
     ing('Trocitos de boneless', 'boneless', 60, 55), ing('Tu salsa', 'salsa'),
   ], cambios: SIN },
-  'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', lleva: [
-    ing('6 alitas en tu salsa', 'alitas', 25.6, 67.1), ing('4 aros de cebolla', 'aros', 55.6, 78.9), ing('2 dedos de queso', 'dedos', 71.1, 57.9),
-    ing('Zanahoria', 'zanahoria', 51, 62), ing('Apio', 'apio', 59, 49),
+  'Ensalada Boneless': { src: prod('ensalada'), alt: 'Ensalada con boneless, jamón, queso y tocino', lleva: [
+    ing('Lechuga', 'lechuga', 34.7, 40), ing('Boneless en tu salsa', 'boneless', 52, 60), ing('Queso', 'queso-cubos', 49.8, 44.2),
+    ing('Jamón', 'jamon', 39.6, 55), ing('Tocino', 'tocino', 65, 52.3), ing('Ranch, encima o aparte', 'ranch', 43.4, 75),
+    ing('Piña', 'pina'), ing('Zanahoria', 'zanahoria'),
+  ], cambios: ['con pollo a la parrilla', 'ranch aparte', 'sin tocino', 'sin jamón', 'sin piña', 'sin queso', 'sin zanahoria'] },
+  Sampler: { src: prod('sampler'), alt: 'Charola Sampler con boneless, alitas, dedos de queso, aros de cebolla y papas', lleva: [
+    ing('Boneless en tu salsa', 'boneless', 48, 67), ing('Alitas en tu salsa', 'alitas', 70, 48), ing('Dedos de queso', 'dedos', 28, 62),
+    ing('Aros de cebolla', 'aros', 51, 25.5), ing('Papas sazonadas', 'papas', 31, 40),
   ] },
-  'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', lleva: [
-    ing('150 g de boneless', 'boneless-natural', 34.4, 76.3), ing('2 dedos de queso', 'dedos', 21.1, 55.3), ing('Papas sazonadas', 'papas', 70, 67.1),
-    ing('Zanahoria', 'zanahoria', 40, 58), ing('Apio', 'apio', 47, 46),
+  'Papas con queso': { src: prod('papas-con-queso'), alt: 'Papas sazonadas con queso derretido', lleva: [
+    ing('Papas sazonadas', 'papas', 63, 66), ing('Queso', 'queso', 49, 49),
+  ] },
+  'Dedos de queso': { src: prod('dedos'), alt: 'Dedos de queso con ranch', lleva: [ing('Dedos de queso', 'dedos', 51, 57), ing('Ranch', 'ranch', 47.5, 77.5)] },
+  'Chillin Corns': { src: prod('chillin-corns'), alt: 'Elotitos con ranch y salsa para dippear', lleva: [
+    ing('Elotitos', 'elotitos', 45, 62), ing('Ranch', 'ranch', 61, 45), ing('Tu salsa', 'salsa', 73.5, 56),
   ] },
 }
 
 // Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes sin fondo de las
 // fotos de estudio; las que solo tenían foto de Instagram se rehicieron en estudio con Magnific tomándola de
 // referencia. Agua natural, las latas, Limonada rosa, Jamaica y Horchata no tenían foto: se hicieron con Magnific
-// con el estilo de la Limonada.
+// con el estilo de la Limonada. La del Sampler se rehízo con lo que dice su descripción (la de Instagram traía
+// elotitos y papas con queso).
 // Paquetes a 720 px de ancho, filas cuadradas de 288 px. Sin foto = "Foto pendiente".
 // ?v: sube el número al cambiar una foto para que el navegador no muestre la anterior.
-const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=6`
+const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=7`
 const FOTOS: Record<string, string> = {
   'Paquete 1': foto('paquete-1'), 'Paquete 2': foto('paquete-2'), 'Paquete 3': foto('paquete-2'),
   'Paquete 4': foto('paquete-4'), 'Paquete 5': foto('paquete-4'), 'Paquete Boneless': foto('paquete-boneless'),
