@@ -81,7 +81,7 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   expect(texto).toContain('• 1 × Wings 6 pzas (salsa BBQ): $115')
   expect(texto).toContain('• 1 × Panchas Especiales (salsa Mango, sin tocino): $180')
   expect(texto).toContain('• 1 × Orden de papas (bien doradas): $95')
-  expect(texto).toContain('Total: $2,490')
+  expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,510') // el envío se suma al total
   expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja')
   expect(texto).toContain('Hora: Lo antes posible')
 })

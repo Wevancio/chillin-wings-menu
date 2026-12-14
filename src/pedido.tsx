@@ -23,6 +23,8 @@ export function opciones(item: Item): Opcion[] {
 export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless/i.test(texto)
 
 export const total = (lineas: Linea[]) => lineas.reduce((t, l) => t + l.price * l.qty, 0)
+// Envío a domicilio: $20 fijos, a cualquier dirección (dic 2026). Para recoger no se cobra.
+const ENVIO = 20
 
 // Precio actual en el menú de una línea del pedido; undefined si ya no se vende o quedó "En sucursal".
 export function precioDe(menu: Menu, l: Pick<Linea, 'name' | 'opcion'>): number | undefined {
@@ -46,7 +48,8 @@ export function mensaje(lineas: Linea[], d: Datos) {
     '',
     ...lineas.map((l) => `• ${linea(l)}`),
     '',
-    `Total: ${money(total(lineas))}`,
+    `Envío a domicilio: ${money(ENVIO)}`,
+    `Total: ${money(total(lineas) + ENVIO)}`,
     `Entregar en: ${d.direccion}`,
     `Sucursal más cercana: ${d.sucursal}`,
     `Nombre: ${d.nombre}`,
@@ -191,6 +194,7 @@ function CartSheet({ ref, ubicacion }: { ref: React.RefObject<HTMLDialogElement 
   const irMenu = () => { close(); document.getElementById('paquetes')?.scrollIntoView() }
 
   const domicilio = modo === 'domicilio'
+  const envio = paso === 2 && domicilio ? ENVIO : 0 // en el paso 1 aún no se elige cómo, así que ahí va el subtotal
   const p = donde(yo)
   // Para recoger se llama a la sucursal, así que solo cuentan las que tienen teléfono. De la más cercana a la más lejana.
   const lista: Sucursal[] = domicilio ? sucursales : conTel
@@ -405,9 +409,15 @@ function CartSheet({ ref, ubicacion }: { ref: React.RefObject<HTMLDialogElement 
 
         {lineas.length > 0 && paso !== 'enviado' && (
           <footer className="border-t border-cocoa/10 bg-white px-5 py-4">
+            {envio > 0 && (
+              <div className="flex items-baseline justify-between text-sm font-bold text-cocoa/60">
+                <span className="uppercase">Envío a domicilio</span>
+                <span className="tabular-nums">{money(envio)}</span>
+              </div>
+            )}
             <div className="mb-3 flex items-baseline justify-between">
-              <span className="text-sm font-bold uppercase text-cocoa/60">Total</span>
-              <span className="text-2xl font-black tabular-nums">{money(total(lineas))}</span>
+              <span className="text-sm font-bold uppercase text-cocoa/60">{paso === 1 ? 'Subtotal' : 'Total'}</span>
+              <span className="text-2xl font-black tabular-nums">{money(total(lineas) + envio)}</span>
             </div>
             {paso === 1 ? (
               <>
