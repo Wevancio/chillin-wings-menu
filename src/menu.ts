@@ -11,8 +11,9 @@ export const floating = {
 // Vista de producto: foto de estudio y lo que lleva, uno por uno con su foto (public/img/ingredientes: hechas con
 // Magnific a partir de recortes de estas fotos; ranch, queso y salsa son los vasitos). Los que tienen x, y (en % de
 // la foto) llevan su número marcado en ella. cambios: lo que se puede pedir distinto; llega como nota del pedido.
-// Tienen vista los productos de más de un ingrediente; los de uno solo (papas, aros, postres, bebidas) no. Las
-// cantidades no van aquí: ya están en la descripción de la hoja, que la vista muestra arriba de la lista.
+// Tienen vista los productos de más de un ingrediente; los de uno solo (papas, aros, postres, bebidas) no, y
+// Dedos de queso y Papas con queso tampoco: se quitaron a pedido (dic 2026). Las cantidades no van aquí: ya están
+// en la descripción de la hoja, que la vista muestra arriba de la lista.
 // shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.
 export type Ingrediente = { label: string; img: string; x?: number; y?: number }
 export type View = { src: string; alt: string; lleva: Ingrediente[]; cambios?: string[] }
@@ -79,10 +80,6 @@ export const views: Record<string, View> = {
     ing('Boneless en tu salsa', 'boneless', 48, 67), ing('Alitas en tu salsa', 'alitas', 70, 48), ing('Dedos de queso', 'dedos', 28, 62),
     ing('Aros de cebolla', 'aros', 51, 25.5), ing('Papas sazonadas', 'papas', 31, 40),
   ] },
-  'Papas con queso': { src: prod('papas-con-queso'), alt: 'Papas sazonadas con queso derretido', lleva: [
-    ing('Papas sazonadas', 'papas', 63, 66), ing('Queso', 'queso', 49, 49),
-  ] },
-  'Dedos de queso': { src: prod('dedos'), alt: 'Dedos de queso con ranch', lleva: [ing('Dedos de queso', 'dedos', 51, 57), ing('Ranch', 'ranch', 47.5, 77.5)] },
   'Chillin Corns': { src: prod('chillin-corns'), alt: 'Elotitos con ranch y salsa para dippear', lleva: [
     ing('Elotitos', 'elotitos', 45, 62), ing('Ranch', 'ranch', 61, 45), ing('Tu salsa', 'salsa', 73.5, 56),
   ] },
