@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { views, type Ingrediente, type View } from '@/menu'
 import type { Menu } from '@/sheet'
-import { SalsaChips, ahorro, conSalsa, opciones, useCart, type Opcion } from '@/pedido'
+import { MAX, SalsaChips, ahorro, conSalsa, opciones, useCart, type Opcion } from '@/pedido'
 import { FOCUS, ICON, PRESS, Svg, money, reduced, stagger } from '@/ui'
 
 const NOMBRES = Object.keys(views)
@@ -207,7 +207,7 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
                 <div className="flex items-center rounded-full bg-paper">
                   <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Uno menos" className={`grid size-11 place-items-center rounded-full ${PRESS} ${FOCUS}`}><Svg d={ICON.minus} /></button>
                   <span className="w-6 text-center font-black tabular-nums" aria-live="polite">{qty}</span>
-                  <button type="button" onClick={() => setQty((q) => q + 1)} aria-label="Uno más" className={`grid size-11 place-items-center rounded-full ${PRESS} ${FOCUS}`}><Svg d={ICON.plus} /></button>
+                  <button type="button" onClick={() => setQty((q) => Math.min(MAX, q + 1))} aria-label="Uno más" className={`grid size-11 place-items-center rounded-full ${PRESS} ${FOCUS}`}><Svg d={ICON.plus} /></button>
                 </div>
                 <button
                   type="button"

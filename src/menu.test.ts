@@ -3,7 +3,7 @@
 import { expect, test, vi } from 'vitest'
 import { HORARIO_DOMICILIO, conTel, masCercana, personas, sucursales, views } from '@/menu'
 import { estado, general } from '@/horario'
-import { ahorro, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
+import { cantidad, ahorro, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 import { calleDe, limpiar } from '@/ubicacion'
 
@@ -169,4 +169,8 @@ test('con el GPS se pone solo la calle más cercana, nunca el número de la casa
   responde({ type: 'other', name: 'Plaza de Toros' })
   expect(await calleDe(aqui)).toBe('')
   vi.unstubAllGlobals()
+})
+
+test('cantidad: enteros de 1 a 50; lo demás no entra al pedido', () => {
+  expect([1, 50, 51, 9999999, 0, -1, 1.5, NaN].map(cantidad)).toEqual([1, 50, 50, 50, 0, 0, 0, 0])
 })

@@ -35,6 +35,10 @@ export function opciones(item: Item): Opcion[] {
 // Lleva salsa todo lo que tenga alitas o boneless, o lo diga en su descripción.
 export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless|panchas/i.test(texto)
 
+// Tope por producto: un pedido más grande se arregla por teléfono.
+export const MAX = 50
+export const cantidad = (n: number) => (Number.isInteger(n) ? Math.min(MAX, Math.max(0, n)) : 0)
+
 export const total = (lineas: Linea[]) => lineas.reduce((t, l) => t + l.price * l.qty, 0)
 // Envío a domicilio: $20 fijos, a cualquier dirección (dic 2026). Para recoger no se cobra.
 export const ENVIO = 20
@@ -112,7 +116,7 @@ const GUARDADO = 'chillin-pedido'
 function cargar(): Linea[] {
   try {
     const v = JSON.parse(localStorage.getItem(GUARDADO) ?? '[]')
-    return Array.isArray(v) ? v.filter((l) => l && typeof l.id === 'string' && typeof l.name === 'string' && typeof l.price === 'number' && l.qty > 0) : []
+    return Array.isArray(v) ? v.filter((l) => l && typeof l.id === 'string' && typeof l.name === 'string' && l.price >= 0 && typeof l.price === 'number' && cantidad(l.qty) > 0).map((l) => ({ ...l, qty: cantidad(l.qty) })) : []
   } catch {
     return [] // dato dañado: se empieza un pedido nuevo
   }
@@ -166,14 +170,14 @@ export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicac
     agregar: (n, qty = 1) => {
       setLineas((ls) => {
         const igual = ls.find(mismo(n))
-        return igual ? ls.map((l) => (l === igual ? { ...l, qty: l.qty + qty } : l)) : [...ls, { ...n, qty, id: crypto.randomUUID() }]
+        return igual ? ls.map((l) => (l === igual ? { ...l, qty: cantidad(l.qty + qty) } : l)) : [...ls, { ...n, qty: cantidad(qty), id: crypto.randomUUID() }]
       })
       // Lleva la cantidad para que el lector de pantalla lo anuncie también al agregar otro igual.
       const ya = lineas.find(mismo(n))?.qty ?? 0
-      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}${n.nota ? `, ${n.nota}` : ''}. Llevas ${ya + qty} en tu pedido.`)
+      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}${n.nota ? `, ${n.nota}` : ''}. Llevas ${cantidad(ya + qty)} en tu pedido.`)
     },
     pedirSalsa: (nueva, hecho) => { setPide({ nueva, hecho }); elegir.current?.showModal() },
-    cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c } : l)).filter((l) => l.qty > 0)),
+    cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c, qty: cantidad(c.qty ?? l.qty) } : l)).filter((l) => l.qty > 0)),
     vaciar: () => setLineas([]),
     abrir: () => sheet.current?.showModal(),
   }
