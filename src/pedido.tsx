@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { HORARIO_DOMICILIO, comoLlegar, conTel, fotoDe, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Punto, type Sucursal } from '@/menu'
 import { estado as horarioDe, useAhora } from '@/horario'
+import { AvisoCorto } from '@/privacidad'
 import type { Menu } from '@/sheet'
 import { calleDe, donde, type UbicacionApi } from '@/ubicacion'
 import { FOCUS, ICON, PRESS, Svg, money } from '@/ui'
@@ -13,15 +14,17 @@ export type Linea = { id: string; name: string; opcion: string; price: number; q
 type Nueva = Omit<Linea, 'id' | 'qty'>
 
 // "90 / 180" con desc "6 o 12 piezas" → dos opciones; un número → una sola,
-// más la que anuncie la descripción: "½ orden $55" o "3 × $70".
+// más la que anuncie la descripción: "½ orden $55", "3 × $70" o "Jarra $120".
 export function opciones(item: Item): Opcion[] {
   if (typeof item.price === 'number') {
     const media = item.desc?.match(/½\s*orden\s*\$(\d+)/i)
     const varias = item.desc?.match(/(\d+)\s*[×x]\s*\$(\d+)/i)
+    const jarra = item.desc?.match(/jarra\s*\$(\d+)/i)
     return [
       { label: '', price: item.price },
       ...(media ? [{ label: '½ orden', price: Number(media[1]) }] : []),
       ...(varias ? [{ label: `${varias[1]} pzas`, price: Number(varias[2]) }] : []),
+      ...(jarra ? [{ label: 'Jarra', price: Number(jarra[1]) }] : []),
     ]
   }
   const precios = item.price.split('/').map((p) => Number(p.replace(/[^\d.]/g, ''))).filter((p) => p > 0)
@@ -30,7 +33,7 @@ export function opciones(item: Item): Opcion[] {
 }
 
 // Lleva salsa todo lo que tenga alitas o boneless, o lo diga en su descripción.
-export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless/i.test(texto)
+export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless|panchas/i.test(texto)
 
 export const total = (lineas: Linea[]) => lineas.reduce((t, l) => t + l.price * l.qty, 0)
 // Envío a domicilio: $20 fijos, a cualquier dirección (dic 2026). Para recoger no se cobra.
@@ -514,6 +517,8 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
                   </p>
                 )}
               </fieldset>
+
+              <AvisoCorto />
 
               <div className="grid gap-2">
                 {/* A domicilio la dirección es obligatoria; para recoger solo sirve para saber su sucursal más cercana */}

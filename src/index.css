@@ -34,6 +34,9 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
 .js-reveal .cat-nav:is([data-stuck], :focus-within) { translate: none; opacity: 1; pointer-events: auto; }
 .js-reveal .cat-nav:is([data-stuck], :focus-within) li { opacity: 1; translate: none; transition-delay: calc(120ms + var(--i, 0) * 40ms); }
 
+/* La píldora se desliza de un acceso a otro (el recorte lo pone useActiveSection) */
+.nav-pill { transition: clip-path 300ms var(--ease-snap); }
+
 /* Entrada de la portada: una vez por visita, escalonada */
 @keyframes hero-in { from { opacity: 0; translate: 0 16px; } }
 .hero-in { animation: hero-in 600ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
@@ -60,7 +63,7 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
     .js-reveal .reveal.is-in, .js-reveal .reveal-side.is-in > * { animation: fade-in 200ms ease backwards; }
     .scroll-dot { animation: none; }
     .js-reveal .reveal .heat-bar { scale: 1 1; transition: none; }
-    .stuck-shadow { transition: none; }
+    .stuck-shadow, .nav-pill { transition: none; }
     .js-reveal .cat-nav { translate: none; transition: opacity 200ms ease; }
     .js-reveal .cat-nav li { opacity: 1; translate: none; transition: none; }
 }

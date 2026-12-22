@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, logotipo, masCercana, personas, sucursales, WHATSAPP, type Item } from '@/menu'
+import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
 import { estado, general, useAhora } from '@/horario'
 import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, opciones } from '@/pedido'
+import { AvisoCorto, EnlaceAviso } from '@/privacidad'
 import { useMenu, type Menu } from '@/sheet'
 import { donde, useUbicacion, type UbicacionApi } from '@/ubicacion'
 import { EstadoPill, FOCUS, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
@@ -86,30 +87,41 @@ function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string
 }
 
 // Botón(es) + de las listas cortas (bebidas, extras): nada si está "En sucursal"; con etiqueta si hay dos tamaños.
-// salsa: en el pedido se elige el sabor (la salsa extra).
-function Agregar({ item, salsa }: { item: Item; salsa?: boolean }) {
-  return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} salsa={salsa} />)
+// salsa: en el pedido se elige el sabor (la salsa extra). light: el segundo tamaño (la jarra) va en blanco.
+function Agregar({ item, salsa, light }: { item: Item; salsa?: boolean; light?: boolean }) {
+  return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} salsa={salsa} light={light && !!o.label} />)
 }
 
-function Row({ item, i }: { item: Item; i: number }) {
+// Los que más antojan: su foto va a todo lo ancho en celular y del tamaño de la de un paquete en computadora, con la
+// versión grande (la chica se vería borrosa).
+const GRANDES = ['Panchas Especiales', 'Sampler']
+
+// paquete: foto más grande, y a todo lo ancho en celular si es para compartir. children: lo que va antes de la descripción.
+function Row({ item, i, paquete, children }: { item: Item; i: number; paquete?: boolean; children?: ReactNode }) {
+  const foto = GRANDES.includes(item.name) ? views[item.name] : undefined
+  const grande = !!foto || (!!paquete && !!personas(item.desc)?.endsWith('personas'))
   // Un solo botón cabe junto al texto; dos o más bajan a todo lo ancho en filas angostas.
   const uno = opciones(item).length <= 1
   return (
     // @container: los botones se acomodan según el ancho de la fila, no de la pantalla (Sides va en 2 columnas).
     <li id={ancla(item.name)} className="reveal @container scroll-mt-4 rounded-xl border-b border-dashed border-cocoa/15 py-5 last:border-0" style={stagger(i)}>
-      <div className="grid grid-cols-[4.5rem_1fr] items-start gap-x-4 gap-y-3 @md:grid-cols-[6rem_1fr]">
-        <VerFoto name={item.name} className={`size-[4.5rem] rounded-2xl @md:size-24 ${uno ? 'row-span-2' : '@md:row-span-2'}`}>
-          <Thumb name={item.name} className="size-full rounded-2xl" />
+      <div className={`grid grid-cols-[7rem_1fr] items-start gap-x-4 gap-y-3 ${paquete ? 'min-[360px]:grid-cols-[9rem_1fr]' : ''} ${paquete || foto ? '@md:grid-cols-[12rem_1fr]' : ''}`}>
+        <VerFoto name={item.name} className={`rounded-2xl @md:row-span-2 ${paquete || foto ? 'w-full @md:aspect-[4/3]' : '@md:size-28'} ${grande ? `@max-md:col-span-2 ${foto ? '@max-md:aspect-[7/5]' : '@max-md:aspect-[3/2]'}` : paquete ? 'row-span-2 aspect-[4/3]' : uno ? 'size-28 row-span-2' : 'size-28'}`}>
+          {foto
+            ? <img src={foto.src} alt="" loading="lazy" decoding="async" className="size-full rounded-2xl object-cover object-[50%_75%]" />
+            : <Thumb name={item.name} className="size-full rounded-2xl" />}
         </VerFoto>
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-x-3 gap-y-1.5 max-[359px]:flex-wrap">
+        <div className={`min-w-0 ${grande ? '@max-md:col-span-2' : ''}`}>
+          {/* Junto a la foto no caben nombre y precio en una línea: el precio va abajo */}
+          <div className={`flex items-start justify-between gap-x-3 gap-y-1.5 ${grande ? 'max-[359px]:flex-wrap' : '@max-md:flex-col'}`}>
             <h3 className="min-w-0 font-display text-lg font-extrabold uppercase leading-tight text-cocoa">{item.name}</h3>
             <Price value={item.price} />
           </div>
           {item.tag && <span className="mt-1.5 inline-block whitespace-nowrap rounded-full bg-gold px-2 py-0.5 text-[0.65rem] font-bold uppercase text-cocoa">{item.tag}</span>}
+          {children}
           {item.desc && <p className="mt-1 text-sm font-medium text-cocoa/70">{item.desc}</p>}
         </div>
-        <Acciones item={item} className={uno ? 'col-start-2' : 'col-span-2 @md:col-span-1 @md:col-start-2'} />
+        <Acciones item={item} className={uno && !grande ? 'col-start-2' : 'col-span-2 @md:col-span-1 @md:col-start-2'} />
       </div>
     </li>
   )
@@ -215,6 +227,7 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
             </>
           )}
         </p>
+        {!punto && <AvisoCorto className="-mt-3 mb-6 max-w-2xl" />}
         <div className="grid gap-6 md:grid-cols-[1fr_1.2fr] md:items-start">
           <ul className="grid gap-3">
             {sucursales.map((b, i) => (
@@ -284,13 +297,43 @@ function Section({ id, className = '', inner = '', children }: { id: string; cla
   )
 }
 
-// Marca la sección visible y mantiene su chip a la vista en la barra.
-function useActiveSection(nav: React.RefObject<HTMLUListElement | null>) {
+// Marca la sección visible, desliza la píldora roja hasta su acceso y lo mantiene a la vista en la barra.
+function useActiveSection(nav: React.RefObject<HTMLDivElement | null>) {
   const [active, setActive] = useState('paquetes')
+  const visto = useRef(active)
+  // Al tocar un acceso la píldora va directo a él: no brinca por las secciones que pasan mientras baja la página.
+  const destino = useRef('')
+  const espera = useRef(0)
+  const soltar = () => {
+    clearTimeout(espera.current)
+    if (!destino.current) return
+    const r = document.getElementById(destino.current)?.getBoundingClientRect()
+    destino.current = ''
+    // Si el cliente frenó antes de llegar, se marca la sección donde se quedó.
+    if (!r || r.top > innerHeight / 2 || r.bottom < innerHeight * 0.45) setActive(visto.current)
+  }
+  // Respaldo de scrollend: si ya estaba ahí no hay scroll, y los Safari de antes no avisan que terminó.
+  const alMover = () => {
+    if (!destino.current) return
+    clearTimeout(espera.current)
+    espera.current = window.setTimeout(soltar, 500)
+  }
+  const ir = (id: string) => { destino.current = id; setActive(id); alMover() }
+  useEffect(() => {
+    addEventListener('scroll', alMover, { passive: true })
+    addEventListener('scrollend', soltar)
+    return () => { removeEventListener('scroll', alMover); removeEventListener('scrollend', soltar); clearTimeout(espera.current) }
+    // Solo tocan refs y setActive: sirven los del primer render.
+  }, [])
   useEffect(() => {
     const io = new IntersectionObserver(
       // Postres y Bebidas comparten fila en escritorio: si entran juntas, gana la primera.
-      (entries) => { const hit = entries.find((e) => e.isIntersecting); if (hit) setActive(hit.target.id) },
+      (entries) => {
+        const hit = entries.find((e) => e.isIntersecting)
+        if (!hit) return
+        visto.current = hit.target.id
+        if (!destino.current) setActive(hit.target.id)
+      },
       { rootMargin: '-45% 0px -50% 0px' },
     )
     NAV.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el) })
@@ -298,12 +341,25 @@ function useActiveSection(nav: React.RefObject<HTMLUListElement | null>) {
   }, [])
   useEffect(() => {
     const list = nav.current
-    const chip = list?.querySelector<HTMLElement>(`[data-id="${active}"]`)
-    if (!list || !chip) return
-    const left = chip.offsetLeft - (list.clientWidth - chip.offsetWidth) / 2
-    list.scrollTo({ left, behavior: reduced() ? 'auto' : 'smooth' })
+    // El <li>, no el enlace: el enlace se encoge al presionarlo y la medida saldría chica.
+    const chip = list?.querySelector(`[data-id="${active}"]`)?.parentElement
+    const pista = list?.querySelector('ul')
+    const pildora = list?.querySelector<HTMLElement>('.nav-pill')
+    if (!list || !chip || !pista || !pildora) return
+    const medir = () => {
+      const c = chip.getBoundingClientRect(), p = pista.getBoundingClientRect()
+      pildora.style.clipPath = `inset(0 ${p.right - c.right}px 0 ${c.left - p.left}px round 9999px)`
+    }
+    medir()
+    const { left, width } = chip.getBoundingClientRect()
+    const centro = list.getBoundingClientRect().left + list.clientWidth / 2
+    list.scrollBy({ left: left + width / 2 - centro, behavior: reduced() ? 'auto' : 'smooth' })
+    // La letra llega después y cambia el ancho de los accesos.
+    const ro = new ResizeObserver(medir)
+    ro.observe(pista)
+    return () => ro.disconnect()
   }, [active, nav])
-  return active
+  return [active, ir] as const
 }
 
 // Aparición al entrar en pantalla, una sola vez. Sin JS todo queda visible.
@@ -364,9 +420,9 @@ export default function App() {
   const menu = useMenu()
   const { paquetes, wings, boneless, salsas, extras, sides, postres, bebidas } = menu
   const mejorAlita = wings.length > 1 ? Math.min(...wings.map((w) => w.price / Number(w.size)).filter((x) => x > 0)) : undefined
-  const navRef = useRef<HTMLUListElement>(null)
+  const navRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
-  const active = useActiveSection(navRef)
+  const [active, irA] = useActiveSection(navRef)
   const stuck = useStuck(sentinelRef)
   const ubicacion = useUbicacion()
   const punto = donde(ubicacion.yo)
@@ -432,60 +488,47 @@ export default function App() {
       <div ref={sentinelRef} aria-hidden="true" />
       <nav aria-label="Categorías del menú" data-stuck={stuck || undefined} className="cat-nav sticky top-0 z-20 border-b border-cocoa/10 bg-paper/95">
         <div aria-hidden="true" className="stuck-shadow pointer-events-none absolute inset-0 -z-10" />
-        <ul ref={navRef} className="mx-auto flex max-w-5xl snap-x gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none]">
+        <div ref={navRef} className="mx-auto max-w-5xl snap-x overflow-x-auto px-5 py-2.5 [scrollbar-width:none]">
+        <div className="relative w-max">
+        <ul className="flex gap-2">
           {NAV.map(([id, label], i) => (
             <li key={id} className="snap-start" style={stagger(i)}>
               <a
                 href={`#${id}`}
                 data-id={id}
+                onClick={() => irA(id)}
                 aria-current={active === id ? 'true' : undefined}
-                className={`flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-extrabold uppercase ${PRESS} ${FOCUS} ${
-                  active === id ? 'bg-ember text-white shadow-md shadow-flame/30' : 'text-cocoa/75 hover:bg-cocoa/5'
-                }`}
+                className={`flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-extrabold uppercase text-cocoa/75 hover:bg-cocoa/5 ${PRESS} ${FOCUS}`}
               >
                 {label}
               </a>
             </li>
           ))}
         </ul>
+        {/* La píldora: una copia en rojo de los accesos, recortada al activo. Al moverse el recorte, la letra cambia de color justo a su paso */}
+        <div aria-hidden="true" className="nav-pill pointer-events-none absolute inset-0 flex gap-2 bg-ember text-sm font-extrabold uppercase text-white">
+          {NAV.map(([id, label]) => <span key={id} className="flex items-center whitespace-nowrap px-4">{label}</span>)}
+        </div>
+        </div>
+        </div>
       </nav>
 
       <MenuSearch menu={menu} />
 
       {/* PAQUETES */}
-      <Section id="paquetes">
+      <Section id="paquetes" className="bg-white">
         <Heading kicker="pa' compartir" title="Paquetes" />
         <p className="-mt-4 mb-5 text-sm font-semibold text-cocoa/70">Toca la foto para ver qué lleva.</p>
-        {/* En celular la foto va a un lado para comparar varios de un vistazo; desde sm, arriba y grande */}
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <ul className="grid gap-x-10 lg:grid-cols-2">
           {paquetes.map((p, i) => (
-            <article
-              key={p.name}
-              id={ancla(p.name)}
-              style={stagger(i % 3)}
-              className="reveal relative flex scroll-mt-4 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0 sm:flex-col"
-            >
-              {/* Foto de estudio sin fondo: completa, sobre un fondo claro, con su sombra */}
-              <VerFoto name={p.name} className="w-28 shrink-0 rounded-l-3xl bg-radial from-white from-40% to-paper sm:w-auto sm:rounded-b-none sm:rounded-t-3xl [&>span]:bottom-2 [&>span]:right-2 [&>img]:drop-shadow-[0_12px_12px_rgb(61_11_11/0.22)]">
-                <Thumb name={p.name} className="aspect-square w-full p-0.5 sm:aspect-[4/3] sm:p-3" />
-              </VerFoto>
-              <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
-              {/* La columna "etiqueta" de la hoja: "El más pedido", "Nuevo"… En celular va sobre el nombre; desde sm, sobre la foto */}
-              {p.tag && <span className="mb-2 w-fit rounded-full bg-gold px-3 py-1 text-xs font-extrabold uppercase text-cocoa sm:absolute sm:left-4 sm:top-4 sm:shadow-md">{p.tag}</span>}
-              <div className="flex items-start justify-between gap-x-3 gap-y-1.5 max-[359px]:flex-wrap">
-                <h3 className="min-w-0 text-lg font-black uppercase leading-tight sm:text-xl">{p.name}</h3>
-                <Price value={p.price} />
-              </div>
+            <Row key={p.name} item={p} i={i % 4} paquete>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Personas desc={p.desc} />
-                {ahorro(menu, p) > 0 && <p className="rounded-full bg-gold/30 px-2.5 py-1 text-xs font-extrabold uppercase">Ahorras {money(ahorro(menu, p))}</p>}
+                {ahorro(menu, p) > 0 && <p className="rounded-full bg-gold/30 px-2 py-1 text-xs font-extrabold uppercase">Ahorras {money(ahorro(menu, p))}</p>}
               </div>
-              <p className="mt-2 flex-1 text-sm font-medium text-cocoa/70">{p.desc}</p>
-              <Acciones item={p} />
-              </div>
-            </article>
+            </Row>
           ))}
-        </div>
+        </ul>
       </Section>
 
       {/* WINGS & BONELESS: cada uno con su canasta al lado (en celular, debajo) */}
@@ -493,39 +536,41 @@ export default function App() {
         <div className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
           <div>
             <Heading kicker="las de siempre" title="Wings" light />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-2">
+            <ul>
               {wings.map((w, i) => (
-                <div key={w.size} id={ancla(`Wings ${w.size} ${w.unit}`)} style={stagger(i)} className="reveal scroll-mt-4 rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
-                  <p className="text-4xl font-black leading-none tabular-nums">{w.size}<span className="ml-1 text-base font-bold uppercase text-white">{w.unit}</span></p>
-                  {porAlita(w) && (
-                    <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-bold tabular-nums">
-                      {porAlita(w)} c/u
-                      {w.price / Number(w.size) === mejorAlita && <span className="rounded-full bg-gold px-2 py-0.5 text-[0.6875rem] font-extrabold uppercase text-cocoa">Rinde más</span>}
-                    </p>
-                  )}
-                  <div className="mt-3 flex items-center justify-between gap-2">
+                <li key={w.size} id={ancla(`Wings ${w.size} ${w.unit}`)} style={stagger(i)} className="reveal flex scroll-mt-4 items-center justify-between gap-3 rounded-xl border-b border-dashed border-white/35 py-3 last:border-0">
+                  <div>
+                    <p className="text-4xl font-black leading-none tabular-nums">{w.size}<span className="ml-1 text-base font-bold uppercase text-white">{w.unit}</span></p>
+                    {porAlita(w) && (
+                      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm font-bold tabular-nums">
+                        {porAlita(w)} c/u
+                        {w.price / Number(w.size) === mejorAlita && <span className="rounded-full bg-gold px-2 py-0.5 text-[0.6875rem] font-extrabold uppercase text-cocoa">Rinde más</span>}
+                      </p>
+                    )}
+                  </div>
+                  <span className="flex shrink-0 items-center gap-2">
                     <Price value={w.price} invert />
                     <AddButton name="Wings" opcion={{ label: `${w.size} ${w.unit}`, price: w.price }} salsa light compact />
-                  </div>
-                </div>
+                  </span>
+                </li>
               ))}
-            </div>
+            </ul>
             <div className="mt-4"><VerButton name="Wings" light /></div>
           </div>
           <Flotando foto={floating.wings} />
           <div>
             <h3 className="reveal text-3xl font-black uppercase">Boneless</h3>
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <ul className="mt-2">
               {boneless.map((b, i) => (
-                <div key={b.size} id={ancla(`Boneless ${b.size} ${b.unit}`)} style={stagger(i)} className="reveal scroll-mt-4 rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
+                <li key={b.size} id={ancla(`Boneless ${b.size} ${b.unit}`)} style={stagger(i)} className="reveal flex scroll-mt-4 items-center justify-between gap-3 rounded-xl border-b border-dashed border-white/35 py-3 last:border-0">
                   <p className="text-4xl font-black leading-none tabular-nums">{b.size}<span className="ml-1 text-base font-bold uppercase text-white">{b.unit}</span></p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="flex shrink-0 items-center gap-2">
                     <Price value={b.price} invert />
                     <AddButton name="Boneless" opcion={{ label: `${b.size} ${b.unit}`, price: b.price }} salsa light compact />
-                  </div>
-                </div>
+                  </span>
+                </li>
               ))}
-            </div>
+            </ul>
             <div className="mt-4"><VerButton name="Boneless" light /></div>
           </div>
           {/* Medio ciclo desfasada: las dos canastas no suben y bajan al mismo tiempo */}
@@ -536,7 +581,7 @@ export default function App() {
       {/* SALSAS */}
       <Section id="salsas">
         <Heading kicker="elige tu nivel" title="Salsas" />
-        <div className="reveal rounded-3xl bg-white p-5 shadow-sm ring-1 ring-cocoa/5 sm:p-8">
+        <div className="reveal">
           <div className="mb-2 flex justify-between text-xs font-bold uppercase tracking-widest text-cocoa/70">
             <span>Más picante</span><span>Más suave</span>
           </div>
@@ -557,9 +602,9 @@ export default function App() {
         {/* Lo que sí se cobra va aparte, para que nadie agregue una salsa extra creyendo que elige la de sus alitas */}
         <div className="reveal mt-10">
           <h3 className="text-2xl font-black uppercase">¿Quieres extra?</h3>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+          <ul className="mt-2 grid gap-x-10 sm:grid-cols-3">
             {extras.map((e) => (
-              <li key={e.name} id={ancla(e.name)} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-cocoa/5">
+              <li key={e.name} id={ancla(e.name)} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-xl border-b border-dashed border-cocoa/15 py-3 last:border-0 sm:border-0">
                 <span className="flex items-center gap-3 font-extrabold uppercase"><Vasito name={e.name} small /><span>{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
                 <span className="ml-auto flex flex-wrap items-center justify-end gap-2"><Price value={e.price} /><Agregar item={e} salsa={/^salsa/i.test(e.name)} /></span>
               </li>
@@ -584,14 +629,14 @@ export default function App() {
           <Heading kicker="bien frías" title="Bebidas" />
           <ul>
               {bebidas.map((b, i) => (
-                <li key={b.name} id={ancla(b.name)} style={stagger(i % 5)} className="reveal flex scroll-mt-4 rounded-xl items-center justify-between gap-2 border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
+                <li key={b.name} id={ancla(b.name)} style={stagger(i % 5)} className="reveal flex scroll-mt-4 rounded-xl items-center justify-between gap-2 max-[374px]:flex-wrap border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
                   <span className="flex min-w-0 items-center gap-3">
                     <Thumb name={b.name} className="size-[4.5rem] rounded-2xl" />
                     <span className="text-sm font-extrabold uppercase">{b.name}</span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-2">
+                  <span className="ml-auto flex max-w-40 flex-wrap items-center justify-end gap-2 max-[374px]:max-w-none min-[375px]:shrink-0">
                     <Price value={b.price} />
-                    <Agregar item={b} />
+                    <Agregar item={b} light />
                   </span>
                 </li>
               ))}
@@ -658,7 +703,7 @@ export default function App() {
           </section>
         </div>
         <p className="mx-auto mt-14 max-w-5xl border-t border-white/10 pt-6 text-xs font-semibold text-white/60">
-          © {YEAR} Chillin Wings · Nogales, Sonora
+          © {YEAR} Chillin Wings · Nogales, Sonora · <EnlaceAviso className="inline-block py-3 text-white/80 hover:text-sun" />
         </p>
       </footer>
     </VistaProvider>

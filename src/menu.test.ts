@@ -47,6 +47,7 @@ test('opciones: dos tamaños con su etiqueta; "En sucursal" no se puede agregar'
   // Lo que anuncia la descripción también se puede pedir a ese precio.
   expect(opciones({ name: 'Orden de papas', price: 95, desc: '½ orden $55' })).toEqual([{ label: '', price: 95 }, { label: '½ orden', price: 55 }])
   expect(opciones({ name: 'Ranch', price: 25, desc: '3 × $70' })).toEqual([{ label: '', price: 25 }, { label: '3 pzas', price: 70 }])
+  expect(opciones({ name: 'Limonada', price: 37, desc: 'Jarra $150' })).toEqual([{ label: '', price: 37 }, { label: 'Jarra', price: 150 }])
   expect(FALLBACK.paquetes.every((p) => opciones(p).length === 1)).toBe(true)
 })
 

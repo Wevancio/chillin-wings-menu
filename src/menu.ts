@@ -187,13 +187,16 @@ export const postres: Item[] = [
   { name: 'Pastel de chocolate', price: 70 },
 ]
 
+// PROVISIONAL (dic 2026): $120 es un precio inventado mientras el restaurante da el de cada jarra. Al tenerlo, va en la
+// hoja, en la descripción de cada bebida ("Jarra $150"), y esto se borra junto con "leer" en sheet.ts.
+const jarra = 'Jarra $120'
 export const bebidas: Item[] = [
-  { name: 'Agua natural', price: 22 },
-  { name: 'Limonada', price: 37 },
-  { name: 'Limonada rosa', price: 40 },
-  { name: 'Jamaica', price: 37 },
-  { name: 'Horchata', price: 37 },
-  { name: 'Té de la casa', price: 37 },
+  { name: 'Agua natural', price: 22, desc: jarra },
+  { name: 'Limonada', price: 37, desc: jarra },
+  { name: 'Limonada rosa', price: 40, desc: jarra },
+  { name: 'Jamaica', price: 37, desc: jarra },
+  { name: 'Horchata', price: 37, desc: jarra },
+  { name: 'Té de la casa', price: 37, desc: jarra },
   { name: 'Soda de bote', price: 37 },
   { name: 'Dr. Pepper', price: 42 },
   { name: 'Té Arizona', price: 42 },
@@ -220,6 +223,13 @@ export const conTel = sucursales.filter((s): s is Sucursal & { tel: string } => 
 // El único WhatsApp, el de la sucursal principal (lo aclaró el restaurante en dic 2026): recibe los pedidos a
 // domicilio, y el mensaje dice la sucursal más cercana al cliente.
 export const WHATSAPP = '526311985510'
+// Para el aviso de privacidad (privacidad.tsx). Lo da el dueño; lo que empieza con "[" se ve marcado como pendiente.
+export const RESPONSABLE = {
+  nombre: '[PENDIENTE: nombre o razón social]',
+  domicilio: '[PENDIENTE: domicilio]',
+  correo: '[PENDIENTE: correo]',
+}
+
 // Hasta qué hora se reciben pedidos a domicilio (lo aclaró el restaurante en dic 2026); empieza cuando abre la primera sucursal.
 export const HORARIO_DOMICILIO = ['Lunes a domingo: 1:00 PM a 10:30 PM']
 

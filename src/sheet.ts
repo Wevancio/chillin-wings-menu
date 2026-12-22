@@ -84,8 +84,13 @@ export function toMenu(rows: string[][]): Menu | null {
 
 // La última hoja buena se guarda en el teléfono: la siguiente visita abre con esos precios sin esperar la red.
 const CACHE = 'chillin-menu-csv'
+// Pone las jarras provisionales de menu.ts en las bebidas sin descripción: en cuanto la hoja diga su precio, manda la hoja.
+const leer = (csv: string) => {
+  const m = toMenu(parseCSV(csv))
+  return m && { ...m, bebidas: m.bebidas.map((b) => ({ ...saved.bebidas.find((s) => s.name === b.name), ...b })) }
+}
 const guardada = () => {
-  try { return toMenu(parseCSV(localStorage.getItem(CACHE) ?? '')) } catch { return null }
+  try { return leer(localStorage.getItem(CACHE) ?? '') } catch { return null }
 }
 
 export function useMenu(): Menu {
@@ -95,7 +100,7 @@ export function useMenu(): Menu {
     const ctrl = new AbortController()
     fetch(SHEET_CSV, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then((t) => { const m = toMenu(parseCSV(t)); if (m) { setMenu(m); localStorage.setItem(CACHE, t) } })
+      .then((t) => { const m = leer(t); if (m) { setMenu(m); localStorage.setItem(CACHE, t) } })
       .catch(() => {}) // sin red o hoja caída: se queda el menú guardado
     return () => ctrl.abort()
   }, [])
