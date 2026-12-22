@@ -123,21 +123,3 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
 @media (prefers-reduced-motion: reduce) {
     .plato-in, .plato-in .spot, .product-view[open] .lleva-in, .cart-bar, .bump { animation: none; }
 }
-
-/* Salsas: cada vasito agrega una salsa extra. Con el cursor encima se levanta, se ladea, su sombra crece y aparece
-   el +; en pantallas táctiles el + se ve siempre. Al tocarlo se hunde y brinca (el brinco está en App.tsx). */
-.vaso { transition: translate 350ms var(--ease-snap), rotate 350ms var(--ease-snap), scale 350ms var(--ease-snap); }
-.vaso > img { transition: filter 350ms var(--ease-snap); }
-.vaso-badge { opacity: 0; scale: 0.4; transition: opacity 200ms var(--ease-snap), scale 350ms var(--ease-snap); }
-.salsa-btn:is(:focus-visible, [data-ok]) .vaso-badge { opacity: 1; scale: 1; }
-@media (hover: hover) {
-    .salsa-btn:hover .vaso { translate: 0 -6px; rotate: -8deg; scale: 1.1; }
-    .salsa-btn:hover .vaso > img { filter: drop-shadow(0 14px 12px rgb(61 11 11 / 0.3)); }
-    .salsa-btn:hover .vaso-badge { opacity: 1; scale: 1; }
-}
-@media (hover: none) { .vaso-badge { opacity: 1; scale: 1; } }
-.salsa-btn:active .vaso { scale: 0.92; transition-duration: 100ms; }
-@media (prefers-reduced-motion: reduce) {
-    .salsa-btn:is(:hover, :active) .vaso { translate: none; rotate: none; scale: none; }
-    .vaso-badge { scale: 1; }
-}

@@ -42,6 +42,16 @@ export function Svg({ d, className = 'size-4' }: { d: string; className?: string
   )
 }
 
+// Abierto o cerrado, con un punto de color; el texto lo dice completo.
+export function EstadoPill({ abierta, texto, className = 'bg-cocoa/[0.06]' }: { abierta: boolean; texto: string; className?: string }) {
+  return (
+    <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${className}`}>
+      <span aria-hidden="true" className={`size-2 rounded-full ${abierta ? 'bg-[#22c55e]' : 'bg-gold'}`} />
+      {texto}
+    </span>
+  )
+}
+
 export function Price({ value, invert }: { value: Item['price']; invert?: boolean }) {
   return (
     <span className={`shrink-0 rounded-lg px-2.5 py-1 font-display text-lg font-extrabold leading-none tabular-nums ${invert ? 'bg-white text-ember' : 'bg-ember text-white'}`}>

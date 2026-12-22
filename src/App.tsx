@@ -1,10 +1,11 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
-import { AddButton, CartProvider, PedirButton, conSalsa, opciones, useCart } from '@/pedido'
+import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, logotipo, masCercana, personas, sucursales, WHATSAPP, type Item } from '@/menu'
+import { estado, general, useAhora } from '@/horario'
+import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, opciones } from '@/pedido'
 import { useMenu, type Menu } from '@/sheet'
 import { donde, useUbicacion, type UbicacionApi } from '@/ubicacion'
-import { FOCUS, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
-import { VerButton, VistaProvider } from '@/vista'
+import { EstadoPill, FOCUS, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
+import { VerButton, VerFoto, VistaProvider } from '@/vista'
 
 const NAV = [
   ['paquetes', 'Paquetes'],
@@ -33,12 +34,15 @@ function Thumb({ name, className = '' }: { name: string; className?: string }) {
   )
 }
 
+// "$12.60": lo que sale cada alita; vacío si el tamaño de la hoja no es un número.
+const porAlita = ({ size, price }: Menu['wings'][number]) => (Number(size) > 0 ? `$${(price / Number(size)).toFixed(2).replace('.00', '')}` : '')
+
 // Para cuántas personas alcanza un paquete: sale de su descripción (personas() en menu.ts).
 function Personas({ desc }: { desc?: string }) {
   const label = personas(desc)
   if (!label) return null
   return (
-    <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-xs font-extrabold uppercase text-cocoa">
+    <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-xs font-extrabold uppercase text-cocoa">
       <Svg d={label.endsWith('personas') ? ICON.users : ICON.user} className="size-4 text-ember" />
       Para {label}
     </p>
@@ -70,13 +74,12 @@ function Heading({ kicker, title, light }: { kicker: string; title: string; ligh
   )
 }
 
-// Ver qué lleva (si tiene vista) + un botón de agregar por cada tamaño.
+// Un botón de agregar por cada tamaño; qué lleva se ve al tocar la foto (VerFoto).
 function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string }) {
   const salsa = conSalsa(`${item.name} ${item.desc ?? ''}`)
-  if (!views[item.name] && !opciones(item).length) return null
+  if (!opciones(item).length) return null
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
-      <VerButton name={item.name} />
       {opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} salsa={salsa} />)}
     </div>
   )
@@ -90,14 +93,16 @@ function Agregar({ item, salsa }: { item: Item; salsa?: boolean }) {
 
 function Row({ item, i }: { item: Item; i: number }) {
   // Un solo botón cabe junto al texto; dos o más bajan a todo lo ancho en filas angostas.
-  const uno = (views[item.name] ? 1 : 0) + opciones(item).length <= 1
+  const uno = opciones(item).length <= 1
   return (
     // @container: los botones se acomodan según el ancho de la fila, no de la pantalla (Sides va en 2 columnas).
-    <li className="reveal @container border-b border-dashed border-cocoa/15 py-5 last:border-0" style={stagger(i)}>
+    <li id={ancla(item.name)} className="reveal @container scroll-mt-4 rounded-xl border-b border-dashed border-cocoa/15 py-5 last:border-0" style={stagger(i)}>
       <div className="grid grid-cols-[4.5rem_1fr] items-start gap-x-4 gap-y-3 @md:grid-cols-[6rem_1fr]">
-        <Thumb name={item.name} className={`size-[4.5rem] rounded-2xl @md:size-24 ${uno ? 'row-span-2' : '@md:row-span-2'}`} />
+        <VerFoto name={item.name} className={`size-[4.5rem] rounded-2xl @md:size-24 ${uno ? 'row-span-2' : '@md:row-span-2'}`}>
+          <Thumb name={item.name} className="size-full rounded-2xl" />
+        </VerFoto>
         <div className="min-w-0">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-x-3 gap-y-1.5 max-[359px]:flex-wrap">
             <h3 className="min-w-0 font-display text-lg font-extrabold uppercase leading-tight text-cocoa">{item.name}</h3>
             <Price value={item.price} />
           </div>
@@ -110,7 +115,7 @@ function Row({ item, i }: { item: Item; i: number }) {
   )
 }
 
-// Todo lo que se puede buscar, con la sección a la que lleva.
+// Todo lo que se puede buscar, con su sección. name da el id al que lleva (ancla).
 type Hit = { name: string; desc?: string; price?: Item['price']; sec: (typeof NAV)[number][0] }
 const buildIndex = ({ paquetes, wings, boneless, salsas, extras, sides, postres, bebidas }: Menu): Hit[] => [
   ...paquetes.map((i) => ({ ...i, sec: 'paquetes' as const })),
@@ -122,6 +127,8 @@ const buildIndex = ({ paquetes, wings, boneless, salsas, extras, sides, postres,
   ...postres.map((i) => ({ ...i, sec: 'postres' as const })),
   ...bebidas.map((i) => ({ ...i, sec: 'bebidas' as const })),
 ]
+// El id de cada producto en la página, para que el buscador llegue a él.
+const ancla = (name: string) => `m-${fold(name).replace(/[^a-z0-9]+/g, '-')}`
 const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const LABEL = Object.fromEntries(NAV) as Record<Hit['sec'], string>
 
@@ -139,8 +146,8 @@ function MenuSearch({ menu }: { menu: Menu }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Busca: boneless, queso, mango…"
-          className="min-h-12 w-full rounded-full bg-white pl-12 pr-5 text-base font-semibold text-cocoa shadow-sm ring-1 ring-cocoa/10 placeholder:text-cocoa/45 outline-none focus-visible:ring-4 focus-visible:ring-gold"
+          placeholder="Busca papas, queso, mango…"
+          className="min-h-12 w-full rounded-full bg-white pl-12 pr-5 text-base font-semibold text-cocoa shadow-sm ring-1 ring-cocoa/10 placeholder:text-cocoa/70 outline-none focus-visible:ring-4 focus-visible:ring-gold"
         />
       </label>
       <p aria-live="polite" className="sr-only">{terms.length ? `${hits.length} resultados` : ''}</p>
@@ -150,7 +157,13 @@ function MenuSearch({ menu }: { menu: Menu }) {
             <ul>
               {hits.map((h) => (
                 <li key={`${h.sec}-${h.name}`}>
-                  <a href={`#${h.sec}`} onClick={() => setQ('')} className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-cocoa/5 ${FOCUS}`}>
+                  <a
+                    href={`#${ancla(h.name)}`}
+                    onClick={() => {
+                      setQ('')
+                      document.getElementById(ancla(h.name))?.animate([{ backgroundColor: 'var(--color-gold)', offset: 0.5 }, {}], { duration: 2500, easing: 'ease-out' })
+                    }}
+                    className={`flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-cocoa/5 ${FOCUS}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-display font-extrabold uppercase text-cocoa">{h.name}</span>
                       <span className="block text-xs font-semibold text-cocoa/60">{LABEL[h.sec]}</span>
@@ -178,6 +191,8 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
   const cerca = punto ? masCercana(punto) : -1
   const sel = elegida ?? Math.max(cerca, 0)
   const s = sucursales[sel]
+  const ahora = useAhora()
+  const estados = sucursales.map((b) => estado(b.hours, ahora))
 
   return (
     <Section id="sucursales" className="bg-white">
@@ -212,6 +227,7 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
                     {i === cerca && <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold uppercase text-cocoa">La más cercana</span>}
                     {punto && <span className="ml-auto text-sm font-extrabold tabular-nums text-ember">{fmtKm(km(punto, b))}</span>}
                   </div>
+                  {estados[i] && <p className="mt-2"><EstadoPill {...estados[i]} /></p>}
                   <p className="mt-2 text-sm font-semibold text-cocoa/80">{b.address}</p>
                   <ul className="mt-2 text-sm font-medium text-cocoa/70">{b.hours.map((h) => <li key={h}>{h}</li>)}</ul>
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -262,7 +278,7 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
 // inner: para las secciones que van en media pantalla (Postres | Bebidas) y deben alinear con las demás.
 function Section({ id, className = '', inner = '', children }: { id: string; className?: string; inner?: string; children: ReactNode }) {
   return (
-    <section id={id} className={`px-5 py-16 sm:py-20 ${className}`}>
+    <section id={id} className={`px-5 py-12 sm:py-20 ${className}`}>
       <div className={`mx-auto max-w-5xl ${inner}`}>{children}</div>
     </section>
   )
@@ -344,49 +360,10 @@ function Vasito({ name, color, small }: { name: string; color?: string; small?: 
   )
 }
 
-// Cada vasito agrega una salsa extra de ese sabor (en el pedido se puede cambiar). Con el cursor encima se levanta
-// y aparece el + (index.css); al tocarlo brinca y el + cambia a palomita. Sin precio de salsa extra, solo se muestra.
-function Salsa({ name, color, extra }: { name: string; color?: string; extra?: Item }) {
-  const { agregar } = useCart()
-  const [ok, setOk] = useState(false)
-  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1200); return () => clearTimeout(t) }, [ok])
-  const op = extra && opciones(extra)[0]
-  const cls = 'flex w-20 flex-col items-center gap-2 text-center sm:w-24'
-  const nombre = <span className="text-xs font-extrabold uppercase leading-tight transition-colors group-hover/salsa:text-ember">{name}</span>
-  if (!extra || !op) return <div className={cls}><Vasito name={name} color={color} />{nombre}</div>
-  return (
-    <button
-      type="button"
-      data-ok={ok || undefined}
-      onClick={(e) => {
-        agregar({ name: extra.name, opcion: op.label, price: op.price, salsa: name, conSalsa: true })
-        setOk(true)
-        // transform y no scale/rotate: así no choca con el hover, que usa esas propiedades
-        if (!reduced()) e.currentTarget.querySelector('.vaso')?.animate(
-          [{ transform: 'none' }, { transform: 'scale(1.18) rotate(12deg)' }, { transform: 'scale(0.96) rotate(-4deg)' }, { transform: 'none' }],
-          { duration: 550, easing: 'ease-out' },
-        )
-      }}
-      aria-label={`Agregar salsa extra ${name} al pedido, ${money(op.price)}`}
-      className={`salsa-btn group/salsa rounded-2xl pb-1 ${cls} ${FOCUS}`}
-    >
-      <span className="vaso relative block">
-        <Vasito name={name} color={color} />
-        <span aria-hidden="true" className={`vaso-badge absolute -right-1 -top-1 grid size-7 place-items-center rounded-full text-white shadow-md ${ok ? 'bg-cocoa' : 'bg-ember'}`}>
-          <Svg d={ok ? ICON.check : ICON.plus} className="size-4" />
-        </span>
-      </span>
-      {nombre}
-    </button>
-  )
-}
-
 export default function App() {
   const menu = useMenu()
   const { paquetes, wings, boneless, salsas, extras, sides, postres, bebidas } = menu
-  // La "Salsa extra" de la hoja (la que empieza con "Salsa"): los vasitos de Salsas la agregan con su sabor.
-  const salsaExtra = extras.find((e) => /^salsa/i.test(e.name))
-  const precioExtra = salsaExtra && opciones(salsaExtra)[0]?.price
+  const mejorAlita = wings.length > 1 ? Math.min(...wings.map((w) => w.price / Number(w.size)).filter((x) => x > 0)) : undefined
   const navRef = useRef<HTMLUListElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const active = useActiveSection(navRef)
@@ -395,6 +372,7 @@ export default function App() {
   const punto = donde(ubicacion.yo)
   // Las llamadas van a la sucursal más cercana; mientras no sepamos dónde está el cliente, a la lista de sucursales.
   const tuya = punto ? conTel[masCercana(punto, conTel)] : undefined
+  const horario = general(useAhora())
   const llamar = tuya ? `tel:+${tuya.tel}` : '#sucursales'
   useReveal(menu)
 
@@ -421,7 +399,12 @@ export default function App() {
             <p className="hero-in mt-3 text-2xl font-bold text-white" style={stagger(1)}>
               Alitas, boneless y panchas bañadas en {salsas.length} salsas de la casa. Contigo desde 2010.
             </p>
-            <div className="hero-in mt-7 flex flex-wrap gap-3" style={stagger(2)}>
+            {/* En pantallas muy bajitas no cabe: la portada está fija y lo que no entra no se alcanza a ver */}
+            <p className="hero-in mt-4 flex flex-wrap gap-2 [@media(max-height:600px)]:hidden" style={stagger(2)}>
+              {horario && <EstadoPill {...horario} className="bg-black/45" />}
+              <span className="rounded-full bg-black/45 px-2.5 py-1 text-xs font-extrabold">Envío a domicilio {money(ENVIO)}</span>
+            </p>
+            <div className="hero-in mt-5 flex flex-wrap gap-3" style={stagger(3)}>
               <PedirButton className={`inline-flex min-h-12 items-center rounded-full bg-white px-7 font-extrabold uppercase text-ember shadow-lg shadow-ember/30 hover:bg-paper ${PRESS} ${FOCUS}`} />
               <a href="#paquetes" className={`inline-flex min-h-12 items-center rounded-full border-2 border-white/80 px-7 font-extrabold uppercase hover:bg-white/10 ${PRESS} ${FOCUS}`}>
                 Ver menú
@@ -472,26 +455,33 @@ export default function App() {
       {/* PAQUETES */}
       <Section id="paquetes">
         <Heading kicker="pa' compartir" title="Paquetes" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <p className="-mt-4 mb-5 text-sm font-semibold text-cocoa/70">Toca la foto para ver qué lleva.</p>
+        {/* En celular la foto va a un lado para comparar varios de un vistazo; desde sm, arriba y grande */}
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           {paquetes.map((p, i) => (
             <article
               key={p.name}
+              id={ancla(p.name)}
               style={stagger(i % 3)}
-              className="reveal flex flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0"
+              className="reveal relative flex scroll-mt-4 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-cocoa/5 transition-[translate,box-shadow] duration-200 ease-snap hover:-translate-y-1 hover:shadow-lg motion-reduce:hover:translate-y-0 sm:flex-col"
             >
               {/* Foto de estudio sin fondo: completa, sobre un fondo claro, con su sombra */}
-              <div className="bg-radial from-white from-40% to-paper [&>img]:drop-shadow-[0_12px_12px_rgb(61_11_11/0.22)]">
-                <Thumb name={p.name} className="aspect-[16/9] w-full p-3 sm:aspect-[4/3]" />
-              </div>
-              <div className="flex flex-1 flex-col p-5">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="text-xl font-black uppercase leading-tight">{p.name}</h3>
+              <VerFoto name={p.name} className="w-28 shrink-0 rounded-l-3xl bg-radial from-white from-40% to-paper sm:w-auto sm:rounded-b-none sm:rounded-t-3xl [&>span]:bottom-2 [&>span]:right-2 [&>img]:drop-shadow-[0_12px_12px_rgb(61_11_11/0.22)]">
+                <Thumb name={p.name} className="aspect-square w-full p-0.5 sm:aspect-[4/3] sm:p-3" />
+              </VerFoto>
+              <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+              {/* La columna "etiqueta" de la hoja: "El más pedido", "Nuevo"… En celular va sobre el nombre; desde sm, sobre la foto */}
+              {p.tag && <span className="mb-2 w-fit rounded-full bg-gold px-3 py-1 text-xs font-extrabold uppercase text-cocoa sm:absolute sm:left-4 sm:top-4 sm:shadow-md">{p.tag}</span>}
+              <div className="flex items-start justify-between gap-x-3 gap-y-1.5 max-[359px]:flex-wrap">
+                <h3 className="min-w-0 text-lg font-black uppercase leading-tight sm:text-xl">{p.name}</h3>
                 <Price value={p.price} />
               </div>
-              <Personas desc={p.desc} />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Personas desc={p.desc} />
+                {ahorro(menu, p) > 0 && <p className="rounded-full bg-gold/30 px-2.5 py-1 text-xs font-extrabold uppercase">Ahorras {money(ahorro(menu, p))}</p>}
+              </div>
               <p className="mt-2 flex-1 text-sm font-medium text-cocoa/70">{p.desc}</p>
               <Acciones item={p} />
-              {p.tag && <span className="mt-4 w-fit rounded-full bg-gold/25 px-3 py-1 text-xs font-bold uppercase text-cocoa">{p.tag}</span>}
               </div>
             </article>
           ))}
@@ -505,8 +495,14 @@ export default function App() {
             <Heading kicker="las de siempre" title="Wings" light />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-2">
               {wings.map((w, i) => (
-                <div key={w.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
+                <div key={w.size} id={ancla(`Wings ${w.size} ${w.unit}`)} style={stagger(i)} className="reveal scroll-mt-4 rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
                   <p className="text-4xl font-black leading-none tabular-nums">{w.size}<span className="ml-1 text-base font-bold uppercase text-white">{w.unit}</span></p>
+                  {porAlita(w) && (
+                    <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-bold tabular-nums">
+                      {porAlita(w)} c/u
+                      {w.price / Number(w.size) === mejorAlita && <span className="rounded-full bg-gold px-2 py-0.5 text-[0.6875rem] font-extrabold uppercase text-cocoa">Rinde más</span>}
+                    </p>
+                  )}
                   <div className="mt-3 flex items-center justify-between gap-2">
                     <Price value={w.price} invert />
                     <AddButton name="Wings" opcion={{ label: `${w.size} ${w.unit}`, price: w.price }} salsa light compact />
@@ -521,7 +517,7 @@ export default function App() {
             <h3 className="reveal text-3xl font-black uppercase">Boneless</h3>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {boneless.map((b, i) => (
-                <div key={b.size} style={stagger(i)} className="reveal rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
+                <div key={b.size} id={ancla(`Boneless ${b.size} ${b.unit}`)} style={stagger(i)} className="reveal scroll-mt-4 rounded-2xl bg-white/12 p-4 ring-1 ring-white/25">
                   <p className="text-4xl font-black leading-none tabular-nums">{b.size}<span className="ml-1 text-base font-bold uppercase text-white">{b.unit}</span></p>
                   <div className="mt-3 flex items-center justify-between gap-2">
                     <Price value={b.price} invert />
@@ -548,19 +544,24 @@ export default function App() {
           {/* Filas centradas: cuadra con las salsas que traiga la hoja (9 caben en una fila en escritorio, 3×3 en celular) */}
           <ul className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-6 lg:gap-x-2">
             {salsas.map((s, i) => (
-              <li key={s.name} className="reveal" style={stagger(i)}>
-                <Salsa name={s.name} color={s.color} extra={salsaExtra} />
+              <li key={s.name} id={ancla(`Salsa ${s.name}`)} className="reveal scroll-mt-4 rounded-2xl" style={stagger(i)}>
+                <div className="flex w-20 flex-col items-center gap-2 text-center sm:w-24">
+                  <Vasito name={s.name} color={s.color} />
+                  <span className="text-xs font-extrabold uppercase leading-tight">{s.name}</span>
+                </div>
               </li>
             ))}
           </ul>
-          {precioExtra ? (
-            <p className="mt-6 text-center text-sm font-bold text-cocoa/70">¿Quieres salsa extra? Toca la que quieras: {money(precioExtra)} cada una.</p>
-          ) : null}
-          <ul className="mt-8 grid gap-3 sm:grid-cols-3">
+          <p className="mt-6 text-center text-sm font-bold text-cocoa/70">Eliges la tuya al agregar tus alitas, boneless, paquetes o panchas.</p>
+        </div>
+        {/* Lo que sí se cobra va aparte, para que nadie agregue una salsa extra creyendo que elige la de sus alitas */}
+        <div className="reveal mt-10">
+          <h3 className="text-2xl font-black uppercase">¿Quieres extra?</h3>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-3">
             {extras.map((e) => (
-              <li key={e.name} className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3">
+              <li key={e.name} id={ancla(e.name)} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-cocoa/5">
                 <span className="flex items-center gap-3 font-extrabold uppercase"><Vasito name={e.name} small /><span>{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
-                <span className="flex items-center gap-2"><Price value={e.price} /><Agregar item={e} salsa={e === salsaExtra} /></span>
+                <span className="ml-auto flex flex-wrap items-center justify-end gap-2"><Price value={e.price} /><Agregar item={e} salsa={/^salsa/i.test(e.name)} /></span>
               </li>
             ))}
           </ul>
@@ -583,7 +584,7 @@ export default function App() {
           <Heading kicker="bien frías" title="Bebidas" />
           <ul>
               {bebidas.map((b, i) => (
-                <li key={b.name} style={stagger(i % 5)} className="reveal flex items-center justify-between gap-2 border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
+                <li key={b.name} id={ancla(b.name)} style={stagger(i % 5)} className="reveal flex scroll-mt-4 rounded-xl items-center justify-between gap-2 border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
                   <span className="flex min-w-0 items-center gap-3">
                     <Thumb name={b.name} className="size-[4.5rem] rounded-2xl" />
                     <span className="text-sm font-extrabold uppercase">{b.name}</span>

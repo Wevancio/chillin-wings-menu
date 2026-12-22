@@ -1,8 +1,9 @@
 // Lo que mueve dinero: precios que llegan de la hoja y el pedido que se manda por WhatsApp.
 // También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
 import { expect, test, vi } from 'vitest'
-import { conTel, masCercana, personas, sucursales, views } from '@/menu'
-import { mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
+import { HORARIO_DOMICILIO, conTel, masCercana, personas, sucursales, views } from '@/menu'
+import { estado, general } from '@/horario'
+import { ahorro, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 import { calleDe, limpiar } from '@/ubicacion'
 
@@ -43,6 +44,25 @@ test('opciones: dos tamaños con su etiqueta; "En sucursal" no se puede agregar'
     { label: '12 pzas', price: 180 },
   ])
   expect(opciones({ name: 'Corns', price: '' })).toEqual([])
+  // Lo que anuncia la descripción también se puede pedir a ese precio.
+  expect(opciones({ name: 'Orden de papas', price: 95, desc: '½ orden $55' })).toEqual([{ label: '', price: 95 }, { label: '½ orden', price: 55 }])
+  expect(opciones({ name: 'Ranch', price: 25, desc: '3 × $70' })).toEqual([{ label: '', price: 25 }, { label: '3 pzas', price: 70 }])
+  expect(FALLBACK.paquetes.every((p) => opciones(p).length === 1)).toBe(true)
+})
+
+test('ahorro: paquete contra lo mismo suelto, y nada si no se puede calcular exacto', () => {
+  expect(FALLBACK.paquetes.map((p) => ahorro(FALLBACK, p))).toEqual([
+    40, // 225 + 90 + 95 - 370
+    45, // 225 + 90 + 115 + 95 - 480
+    65, // 2×225 + 180 + 230 + 95 - 890
+    45, // 150 + 90 + 115 + 95 - 405
+    50, // 300 + 90 + 115 + 95 - 550
+    0, 0, 0, 0, // 4 aros, papas sazonadas o 150 g no se venden sueltos
+  ])
+  const p = { name: 'X', desc: '12 alitas y un refresco', price: 100 }
+  expect(ahorro(FALLBACK, p)).toBe(0) // el refresco no se sabe cuánto cuesta
+  expect(ahorro(FALLBACK, { ...p, desc: '12 alitas.' })).toBe(125)
+  expect(ahorro(FALLBACK, { ...p, desc: '12 alitas.', price: 300 })).toBe(0) // más caro que suelto: no se anuncia
 })
 
 test('personas: para cuántos alcanza cada paquete según su descripción', () => {
@@ -84,6 +104,7 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,510') // el envío se suma al total
   expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja') // sin GPS no va el link del mapa
   expect(texto).toContain('Hora: Lo antes posible')
+  expect(mensaje(lineas, { direccion: 'Navojoa 615', nombre: 'Ana', hora: '', notas: '' })).not.toContain('Sucursal')
   const conGps = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '', ubicacion: { lat: 31.3, lng: -110.94 } })
   expect(conGps).toContain('Entregar en: Navojoa 615, Kennedy\nUbicación: https://www.google.com/maps/dir/?api=1&destination=31.3,-110.94\nSucursal')
 })
@@ -101,10 +122,31 @@ test('cada "Ver qué lleva" es de un producto del menú, sus fotos existen y los
   }
 })
 
-test('sucursal más cercana: para llamar o recoger solo cuentan las que tienen teléfono', () => {
-  const squadra = sucursales.find((s) => !s.tel)!
-  expect(sucursales[masCercana(squadra)]).toBe(squadra)
-  expect(conTel[masCercana(squadra, conTel)].tel).toBeTruthy()
+test('sucursal más cercana para llamar o recoger: Squadra ya tiene teléfono (dic 2026) y recibe las de su zona', () => {
+  const squadra = sucursales.find((s) => s.name === 'Squadra Padel Club')!
+  expect(conTel[masCercana(squadra, conTel)]).toBe(squadra)
+})
+
+test('abierto o cerrado, con la hora de Sonora y el horario de cada sucursal', () => {
+  const h = (name: string) => sucursales.find((s) => s.name === name)!.hours
+  const a = (iso: string) => new Date(`${iso}-07:00`) // Sonora
+  const lunes = '2026-12-21', martes = '2026-12-22', domingo = '2026-12-27'
+  expect(estado(h('5 de Mayo'), a(`${lunes}T12:59`))).toEqual({ abierta: false, texto: 'Cerrado · abre hoy 1:00 PM', en: 1 })
+  expect(estado(h('5 de Mayo'), a(`${lunes}T13:00`))?.texto).toBe('Abierto · cierra 9:00 PM')
+  expect(estado(h('5 de Mayo'), a(`${lunes}T21:00`))?.texto).toBe('Cerrado · abre mañana 1:00 PM')
+  expect(estado(h('5 de Mayo'), a(`${domingo}T21:30`))?.texto).toBe('Abierto · cierra 10:00 PM') // viernes a domingo
+  expect(estado(h('Coliseo Taurino'), a(`${domingo}T23:00`))?.texto).toBe('Cerrado · abre el martes 5:00 PM') // lunes cerrado
+  expect(estado(h('Coliseo Taurino'), a(`${martes}T17:00`))?.abierta).toBe(true)
+  expect(estado([])).toBeUndefined()
+  expect(general(a(`${lunes}T22:45`))?.texto).toBe('Abierto ahora') // solo queda la Granja, hasta las 11
+  expect(general(a(`${lunes}T23:30`))?.texto).toBe('Cerrado · abre mañana 1:00 PM')
+  // A domicilio se deja de recibir a las 10:30, aunque la Granja siga abierta.
+  expect(estado(HORARIO_DOMICILIO, a(`${lunes}T22:29`))?.abierta).toBe(true)
+  expect(estado(HORARIO_DOMICILIO, a(`${lunes}T22:30`))?.texto).toBe('Cerrado · abre mañana 1:00 PM')
+  // Todas las líneas de horario se entienden: cada día de la semana cae en alguna.
+  for (const s of sucursales.filter((x) => x.hours.length)) {
+    for (const l of s.hours) expect(estado([l.replace(/cerrado$/, '1:00 PM a 2:00 PM')]), `${s.name}: ${l}`).toBeDefined()
+  }
 })
 
 test('la dirección escrita se busca sin números ni "calle", "col."…', () => {

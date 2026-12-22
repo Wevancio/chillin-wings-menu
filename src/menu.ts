@@ -24,17 +24,19 @@ const SIN = ['sin queso', 'sin ranch', 'sin tocino']
 // Las charolas de los paquetes 1 a 5 salen de la misma foto (con o sin dedos, alitas o boneless): la verdura queda
 // en el mismo lugar. El 3 y el 5 son el 2 y el 4 en grande: misma foto, lo mismo.
 const verdura = [ing('Zanahoria', 'zanahoria', 34.5, 27.5), ing('Apio', 'apio', 24.5, 25)]
+// Todas las órdenes llevan ranch (lo pidió el restaurante, dic 2026); donde no se ve en la foto, va sin número.
+const ranch = ing('Ranch', 'ranch')
 const paquete2: View = { src: prod('paquete-2'), alt: 'Charola con alitas, aros de cebolla, dedos de queso, papas, zanahoria y apio', lleva: [
-  ing('Alitas en tu salsa', 'alitas', 74, 48), ing('Aros de cebolla', 'aros', 55, 24), ing('Dedos de queso', 'dedos', 21, 47), ing('Orden de papas', 'papas', 47, 47), ...verdura,
+  ing('Alitas en tu salsa', 'alitas', 74, 48), ing('Aros de cebolla', 'aros', 55, 24), ing('Dedos de queso', 'dedos', 21, 47), ing('Orden de papas', 'papas', 47, 47), ...verdura, ranch,
 ] }
 const paquete4: View = { src: prod('paquete-4'), alt: 'Charola con boneless, aros de cebolla, dedos de queso, papas, zanahoria y apio', lleva: [
-  ing('Boneless en tu salsa', 'boneless', 74, 48), ing('Aros de cebolla', 'aros', 55, 24), ing('Dedos de queso', 'dedos', 21, 47), ing('Orden de papas', 'papas', 47, 47), ...verdura,
+  ing('Boneless en tu salsa', 'boneless', 74, 48), ing('Aros de cebolla', 'aros', 55, 24), ing('Dedos de queso', 'dedos', 21, 47), ing('Orden de papas', 'papas', 47, 47), ...verdura, ranch,
 ] }
 
 // En el orden del menú: con las flechas de la vista se pasa al siguiente.
 export const views: Record<string, View> = {
   'Paquete 1': { src: prod('paquete-1'), alt: 'Charola con alitas, aros de cebolla, papas, zanahoria y apio', lleva: [
-    ing('Alitas en tu salsa', 'alitas', 74, 48), ing('Aros de cebolla', 'aros', 24, 50), ing('Orden de papas', 'papas', 47, 45), ...verdura,
+    ing('Alitas en tu salsa', 'alitas', 74, 48), ing('Aros de cebolla', 'aros', 24, 50), ing('Orden de papas', 'papas', 47, 45), ...verdura, ranch,
   ] },
   'Paquete 2': paquete2,
   'Paquete 3': paquete2,
@@ -42,20 +44,20 @@ export const views: Record<string, View> = {
   'Paquete 5': paquete4,
   'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', lleva: [
     ing('Alitas en tu salsa', 'alitas', 25.6, 67.1), ing('Aros de cebolla', 'aros', 55.6, 78.9), ing('Dedos de queso', 'dedos', 71.1, 57.9),
-    ing('Zanahoria', 'zanahoria', 51, 62), ing('Apio', 'apio', 59, 49),
+    ing('Zanahoria', 'zanahoria', 51, 62), ing('Apio', 'apio', 59, 49), ranch,
   ] },
   'Individual Boneless': { src: prod('individual-boneless'), alt: 'Paquete individual con boneless, aros de cebolla y dedos de queso', lleva: [
     ing('Boneless en tu salsa', 'boneless', 40, 60), ing('Aros de cebolla', 'aros', 70, 63), ing('Dedos de queso', 'dedos', 73, 49),
-    ing('Zanahoria', 'zanahoria', 55, 52), ing('Apio', 'apio', 61, 44),
+    ing('Zanahoria', 'zanahoria', 55, 52), ing('Apio', 'apio', 61, 44), ranch,
   ] },
   'Paquete Boneless': { src: prod('paquete-boneless'), alt: 'Canasta de boneless en salsa con papas sazonadas', lleva: [
-    ing('Boneless en tu salsa', 'boneless', 38, 60), ing('Papas sazonadas', 'papas', 64, 45),
+    ing('Boneless en tu salsa', 'boneless', 38, 60), ing('Papas sazonadas', 'papas', 64, 45), ranch,
   ] },
   'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', lleva: [
     ing('Boneless', 'boneless-natural', 34.4, 76.3), ing('Dedos de queso', 'dedos', 21.1, 55.3), ing('Papas sazonadas', 'papas', 70, 67.1),
-    ing('Zanahoria', 'zanahoria', 40, 58), ing('Apio', 'apio', 47, 46),
+    ing('Zanahoria', 'zanahoria', 40, 58), ing('Apio', 'apio', 47, 46), ranch,
   ] },
-  Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', lleva: [ing('Alitas', 'alitas', 36.7, 63.2), ing('Tu salsa', 'salsa', 61.1, 53.9)] },
+  Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', lleva: [ing('Alitas', 'alitas', 36.7, 63.2), ing('Tu salsa', 'salsa', 61.1, 53.9), ranch] },
   Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', lleva: [
     ing('Boneless en tu salsa', 'boneless', 50, 60), ing('Ranch', 'ranch', 56, 46), ing('Zanahoria', 'zanahoria', 36.7, 62), ing('Apio', 'apio', 63, 68),
   ] },
@@ -78,7 +80,7 @@ export const views: Record<string, View> = {
   ], cambios: ['con pollo a la parrilla', 'ranch aparte', 'sin tocino', 'sin jamón', 'sin piña', 'sin queso', 'sin zanahoria'] },
   Sampler: { src: prod('sampler'), alt: 'Charola Sampler con boneless, alitas, dedos de queso, aros de cebolla y papas', lleva: [
     ing('Boneless en tu salsa', 'boneless', 48, 67), ing('Alitas en tu salsa', 'alitas', 70, 48), ing('Dedos de queso', 'dedos', 28, 62),
-    ing('Aros de cebolla', 'aros', 51, 25.5), ing('Papas sazonadas', 'papas', 31, 40),
+    ing('Aros de cebolla', 'aros', 51, 25.5), ing('Papas sazonadas', 'papas', 31, 40), ranch,
   ] },
   'Chillin Corns': { src: prod('chillin-corns'), alt: 'Elotitos con ranch y salsa para dippear', lleva: [
     ing('Elotitos', 'elotitos', 45, 62), ing('Ranch', 'ranch', 61, 45), ing('Tu salsa', 'salsa', 73.5, 56),
@@ -104,6 +106,7 @@ const FOTOS: Record<string, string> = {
   'Agua natural': foto('agua-natural'), 'Soda de bote': foto('soda-de-bote'), 'Dr. Pepper': foto('dr-pepper'), 'Té Arizona': foto('te-arizona'),
   Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
   'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Individual Boneless': foto('individual-boneless'), 'Paquete Kids': foto('kids'),
+  Ranch: `${import.meta.env.BASE_URL}img/salsas/ranch.webp`, Queso: `${import.meta.env.BASE_URL}img/salsas/queso.webp`,
 }
 export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views[name]?.src
 
@@ -171,6 +174,7 @@ export const sides: Item[] = [
   { name: 'Panchas Familiares', price: 530, desc: 'Las Especiales en tamaño familiar (3 a 5 personas).' },
   { name: 'Ensalada Boneless', price: 153, desc: 'Lechuga, boneless en tu salsa, queso, piña, jamón, tocino, zanahoria y ranch (encima o aparte). También la hacemos con pollo a la parrilla.' },
   { name: 'Sampler', price: 530, desc: 'Una probadita de todo: boneless, 12 alitas, 6 dedos de queso, 6 aros de cebolla y papas.', tag: 'Para compartir' },
+  { name: 'Sampler de elotes', price: 530, desc: '10 elotes, 20 alitas y unas Panchas.', tag: 'Nuevo' },
   { name: 'Orden de papas', price: 95, desc: '½ orden $55' },
   { name: 'Papas con queso', price: 105 },
   { name: 'Aros de cebolla', price: '90 / 180', desc: '6 o 12 piezas' },
@@ -179,8 +183,8 @@ export const sides: Item[] = [
 ]
 
 export const postres: Item[] = [
-  { name: 'Cheesecake', price: 90 },
-  { name: 'Pastel de chocolate', price: 90 },
+  { name: 'Cheesecake', price: 70 },
+  { name: 'Pastel de chocolate', price: 70 },
 ]
 
 export const bebidas: Item[] = [
@@ -198,21 +202,26 @@ export const bebidas: Item[] = [
 // Coordenadas tomadas de la ficha de cada sucursal en Google Maps; horarios y teléfonos de sus publicaciones de
 // Instagram ("Conoce nuestras sucursales" y "Horarios"). tel: número para Llamar a esa sucursal, con 52 al inicio.
 // mapa: qué buscar en el mapa cuando "Chillin Wings, <dirección>" no da con la sucursal.
+// hours: con la forma "Lunes a jueves: 1:00 PM a 9:00 PM" o "Lunes: cerrado"; de ahí sale "Abierto" o "Cerrado" (horario.ts).
 export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; tel?: string; mapa?: string }
 export const sucursales: Sucursal[] = [
   { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, tel: '526313145324' },
-  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes y sábado: 1:00 PM a 10:00 PM', 'Domingo: 5:30 PM a 10:00 PM'], lat: 31.3029415, lng: -110.9461399, tel: '526311629142' },
+  // Horario que dio el restaurante (dic 2026), en lugar del de Instagram.
+  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a domingo: 5:00 PM a 11:00 PM'], lat: 31.3029415, lng: -110.9461399, tel: '526311629142' },
   { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, tel: '526311588287' },
   // Sin ficha propia en Google Maps: coordenadas del Coliseo Taurino; horario y teléfono de su publicación de feb 2024.
   { name: 'Coliseo Taurino', address: 'Calle de la Fuente 3, Col. Moderna, Heroica Nogales, Son.', hours: ['Lunes: cerrado', 'Martes a domingo: 5:00 PM a 10:30 PM'], lat: 31.3067295, lng: -110.9443587, tel: '526311728933', mapa: '31.3067295,-110.9443587' },
-  // Dentro del club de pádel: dirección y coordenadas de la ficha del club. Falta su horario.
-  { name: 'Squadra Padel Club', address: 'Blvd. de los Cedros 2, Zona Industrial, 84094 Heroica Nogales, Son.', hours: [], lat: 31.2767521, lng: -110.947005, mapa: 'SQUADRA Padel Club, Blvd. de los Cedros 2, Heroica Nogales, Son.' },
+  // Dentro del club de pádel: dirección y coordenadas de la ficha del club; teléfono que dio el restaurante (dic
+  // 2026). Falta su horario.
+  { name: 'Squadra Padel Club', address: 'Blvd. de los Cedros 2, Zona Industrial, 84094 Heroica Nogales, Son.', hours: [], lat: 31.2767521, lng: -110.947005, tel: '526311253116', mapa: 'SQUADRA Padel Club, Blvd. de los Cedros 2, Heroica Nogales, Son.' },
 ]
 // Las que reciben llamadas: para recoger y para llamar, el cliente va con la más cercana de estas.
 export const conTel = sucursales.filter((s): s is Sucursal & { tel: string } => !!s.tel)
 // El único WhatsApp, el de la sucursal principal (lo aclaró el restaurante en dic 2026): recibe los pedidos a
 // domicilio, y el mensaje dice la sucursal más cercana al cliente.
 export const WHATSAPP = '526311985510'
+// Hasta qué hora se reciben pedidos a domicilio (lo aclaró el restaurante en dic 2026); empieza cuando abre la primera sucursal.
+export const HORARIO_DOMICILIO = ['Lunes a domingo: 1:00 PM a 10:30 PM']
 
 export type Punto = { lat: number; lng: number }
 // Distancia en línea recta (haversine), en km.
