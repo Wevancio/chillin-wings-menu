@@ -8,8 +8,9 @@ Menú en línea de Chillin Wings (Nogales, Sonora, desde 2010): React + Tailwind
 ## Dónde se cambia qué
 
 - **Aviso de privacidad:** el texto está en `src/privacidad.tsx` y se abre en `?privacidad`. El nombre, domicilio y correo del responsable van en `RESPONSABLE`, en `src/menu.ts`; lo pendiente se ve marcado en amarillo.
-- **Precios, platillos y salsas:** en la hoja de Google "Chillin Wings · Menú". La página la lee al abrir; precio vacío = "En sucursal", `no` en la columna Visible lo oculta. Una descripción con `½ orden $55`, `3 × $70` o `Jarra $150` agrega un botón con ese precio. Si la hoja falla, se usa el menú guardado en `src/menu.ts`.
-- **Fotos:** `public/img/menu` (miniaturas por nombre exacto del producto, en `src/menu.ts`), `public/img/productos` ("Ver qué lleva"), `public/img/ingredientes` (lo que lleva cada uno), `public/img/salsas` (vasitos). Al cambiar una foto, sube el `?v=` en `src/menu.ts`.
+- **Precios, platillos y salsas:** en la hoja de Google "Chillin Wings · Menú". La página la lee al abrir; precio vacío = "En sucursal", `no` en la columna Visible lo oculta. Una descripción con `½ orden $55`, `3 × $70` o `Jarra $150` agrega un botón con ese precio. En las bebidas, lo demás de la descripción (sabores, por ejemplo) se lee bajo el nombre. Si la hoja falla, se usa el menú guardado en `src/menu.ts`.
+- **Fotos desde la hoja:** en la columna Foto se pega el link de una foto de Google Drive (compartida con "Cualquier persona con el enlace"). Sirve en paquetes, sides, postres y bebidas; vacía o si no carga = la foto del sitio. "Ver qué lleva" conserva la suya.
+- **Fotos del sitio:** `public/img/menu` (miniaturas por nombre exacto del producto, en `src/menu.ts`), `public/img/productos` ("Ver qué lleva"), `public/img/ingredientes` (lo que lleva cada uno), `public/img/salsas` (vasitos). Al cambiar una foto, sube el `?v=` en `src/menu.ts`.
 - **Sucursales, horarios y WhatsApp:** `src/menu.ts`.
 
 ## Correr en local

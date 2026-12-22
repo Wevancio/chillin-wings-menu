@@ -44,13 +44,20 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').tr
 // 90, "90 / 180" o con formato de moneda ("$1,050.00"), ya sin espacios ni comas.
 const PRICE = /^\$?(\d+(?:\.\d+)?)(?:\/\$?(\d+(?:\.\d+)?))?$/
 
+// Link de "Copiar vínculo" de una foto en Drive → la imagen a 800 px. Las insertadas en la hoja no sirven: Google no
+// deja mostrarlas en otra página. Otro texto se ignora.
+const fotoDrive = (s = '') => {
+  const id = s.trim().match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/)?.[1]
+  return id && `https://lh3.googleusercontent.com/d/${id}=w800`
+}
+
 // Convierte las filas de la hoja en el menú. Las filas con datos inválidos se saltan;
 // si no queda nada útil devuelve null y la página se queda con el menú guardado.
 export function toMenu(rows: string[][]): Menu | null {
   const [head, ...body] = rows
   if (!head) return null
   const col = (name: string) => head.findIndex((h) => fold(h) === name)
-  const [S, N, P, D, T, V] = ['seccion', 'nombre', 'precio', 'descripcion', 'etiqueta', 'visible'].map(col)
+  const [S, N, P, D, T, V, F] = ['seccion', 'nombre', 'precio', 'descripcion', 'etiqueta', 'visible', 'foto'].map(col)
   if (S < 0 || N < 0 || P < 0) return null
 
   const m: Menu = { paquetes: [], wings: [], boneless: [], salsas: [], extras: [], sides: [], postres: [], bebidas: [] }
@@ -75,7 +82,8 @@ export function toMenu(rows: string[][]): Menu | null {
     }
     const desc = D >= 0 ? r[D]?.trim() : ''
     const tag = T >= 0 ? r[T]?.trim() : ''
-    m[sec].push({ name, price, ...(desc && { desc }), ...(tag && { tag }) })
+    const foto = fotoDrive(r[F])
+    m[sec].push({ name, price, ...(desc && { desc }), ...(tag && { tag }), ...(foto && { foto }) })
   }
   if (!m.paquetes.length && !m.sides.length) return null
   // Sin salsas nadie podría pedir alitas (el pedido exige elegir una): se usan las guardadas.

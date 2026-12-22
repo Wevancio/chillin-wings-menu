@@ -1,11 +1,11 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { comoLlegar, conTel, floating, fmtKm, fmtTel, fotoDe, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
+import { comoLlegar, conTel, floating, fmtKm, fmtTel, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
 import { estado, general, useAhora } from '@/horario'
-import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, opciones } from '@/pedido'
+import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, conTipo, opciones } from '@/pedido'
 import { AvisoCorto, EnlaceAviso } from '@/privacidad'
 import { useMenu, type Menu } from '@/sheet'
 import { donde, useUbicacion, type UbicacionApi } from '@/ubicacion'
-import { EstadoPill, FOCUS, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
+import { EstadoPill, FOCUS, Foto, ICON, PRESS, Price, Svg, money, reduced, stagger } from '@/ui'
 import { VerButton, VerFoto, VistaProvider } from '@/vista'
 
 const NAV = [
@@ -24,15 +24,13 @@ const YEAR = new Date().getFullYear()
 
 
 // Foto del producto; si aún no hay, un recuadro que lo dice. alt vacío: el nombre ya va junto a ella.
-function Thumb({ name, className = '' }: { name: string; className?: string }) {
-  const src = fotoDe(name)
-  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className={`shrink-0 object-contain ${className}`} />
-  return (
+function Thumb({ item, className = '' }: { item: Item; className?: string }) {
+  return <Foto item={item} className={`shrink-0 ${className}`} falta={
     <span className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-dashed border-cocoa/15 bg-paper text-center text-cocoa/70 ${className}`}>
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
       <span className="px-0.5 text-[0.6rem] font-bold uppercase leading-tight tracking-tight">Foto pendiente</span>
     </span>
-  )
+  } />
 }
 
 // "$12.60": lo que sale cada alita; vacío si el tamaño de la hoja no es un número.
@@ -86,30 +84,38 @@ function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string
   )
 }
 
+// Lo que hay que saber de una bebida sin tocar nada: en el restaurante el menú se lee como carta y se le pide al mesero.
+// La jarra no va: ya se ve en su botón.
+const detalle = (b: Item) => [conTipo(b.name) && 'Natural o mineral', b.desc?.replace(/jarra\s*\$\d+/i, '').trim()].filter(Boolean).join('. ')
+
 // Botón(es) + de las listas cortas (bebidas, extras): nada si está "En sucursal"; con etiqueta si hay dos tamaños.
 // salsa: en el pedido se elige el sabor (la salsa extra). light: el segundo tamaño (la jarra) va en blanco.
 function Agregar({ item, salsa, light }: { item: Item; salsa?: boolean; light?: boolean }) {
   return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} salsa={salsa} light={light && !!o.label} />)
 }
 
-// Los que más antojan: su foto va a todo lo ancho en celular y del tamaño de la de un paquete en computadora, con la
-// versión grande (la chica se vería borrosa).
-const GRANDES = ['Panchas Especiales', 'Sampler']
+// Los que más antojan: su foto va a todo lo ancho en celular y es la más grande en computadora, con la versión grande
+// (la chica se vería borrosa).
+const GRANDES = ['Panchas Especiales', 'Panchas Familiares', 'Sampler']
 
-// paquete: foto más grande, y a todo lo ancho en celular si es para compartir. children: lo que va antes de la descripción.
-function Row({ item, i, paquete, children }: { item: Item; i: number; paquete?: boolean; children?: ReactNode }) {
+// paquete: foto más grande, y a todo lo ancho en celular si es para compartir. side: del mismo ancho que la de un paquete,
+// pero cuadrada, como su recorte. children: lo que va antes de la descripción.
+function Row({ item, i, paquete, side, children }: { item: Item; i: number; paquete?: boolean; side?: boolean; children?: ReactNode }) {
   const foto = GRANDES.includes(item.name) ? views[item.name] : undefined
   const grande = !!foto || (!!paquete && !!personas(item.desc)?.endsWith('personas'))
   // Un solo botón cabe junto al texto; dos o más bajan a todo lo ancho en filas angostas.
   const uno = opciones(item).length <= 1
+  const marco = foto ? 'w-full @max-md:col-span-2 aspect-[7/5] @md:aspect-square'
+    : paquete ? `w-full @md:aspect-[4/3] ${grande ? '@max-md:col-span-2 @max-md:aspect-[3/2]' : 'row-span-2 aspect-[4/3]'}`
+    : `${side ? 'w-full aspect-square' : 'size-28'} ${uno ? 'row-span-2' : ''}`
   return (
     // @container: los botones se acomodan según el ancho de la fila, no de la pantalla (Sides va en 2 columnas).
     <li id={ancla(item.name)} className="reveal @container scroll-mt-4 rounded-xl border-b border-dashed border-cocoa/15 py-5 last:border-0" style={stagger(i)}>
-      <div className={`grid grid-cols-[7rem_1fr] items-start gap-x-4 gap-y-3 ${paquete ? 'min-[360px]:grid-cols-[9rem_1fr]' : ''} ${paquete || foto ? '@md:grid-cols-[12rem_1fr]' : ''}`}>
-        <VerFoto name={item.name} className={`rounded-2xl @md:row-span-2 ${paquete || foto ? 'w-full @md:aspect-[4/3]' : '@md:size-28'} ${grande ? `@max-md:col-span-2 ${foto ? '@max-md:aspect-[7/5]' : '@max-md:aspect-[3/2]'}` : paquete ? 'row-span-2 aspect-[4/3]' : uno ? 'size-28 row-span-2' : 'size-28'}`}>
+      <div className={`grid grid-cols-[7rem_1fr] items-start gap-x-4 gap-y-3 ${paquete || side ? 'min-[360px]:grid-cols-[9rem_1fr]' : ''} ${foto ? '@md:grid-cols-[16rem_1fr]' : paquete || side ? '@md:grid-cols-[12rem_1fr]' : ''}`}>
+        <VerFoto name={item.name} className={`rounded-2xl @md:row-span-2 ${marco}`}>
           {foto
-            ? <img src={foto.src} alt="" loading="lazy" decoding="async" className="size-full rounded-2xl object-cover object-[50%_75%]" />
-            : <Thumb name={item.name} className="size-full rounded-2xl" />}
+            ? <Foto item={item} src={foto.src} ajuste="object-cover object-[50%_75%]" className="size-full rounded-2xl" />
+            : <Thumb item={item} className="size-full rounded-2xl" />}
         </VerFoto>
         <div className={`min-w-0 ${grande ? '@max-md:col-span-2' : ''}`}>
           {/* Junto a la foto no caben nombre y precio en una línea: el precio va abajo */}
@@ -597,7 +603,7 @@ export default function App() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-center text-sm font-bold text-cocoa/70">Eliges la tuya al agregar tus alitas, boneless, paquetes o panchas.</p>
+          <p className="mt-6 text-center text-sm font-bold text-cocoa/70">Elige la tuya para tus alitas, boneless, paquetes o panchas.</p>
         </div>
         {/* Lo que sí se cobra va aparte, para que nadie agregue una salsa extra creyendo que elige la de sus alitas */}
         <div className="reveal mt-10">
@@ -616,7 +622,7 @@ export default function App() {
       {/* SIDES */}
       <Section id="sides" className="bg-white">
         <Heading kicker="pa' acompañar" title="Sides" />
-        <ul className="grid gap-x-10 md:grid-cols-2">{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} />)}</ul>
+        <ul className="grid gap-x-10 md:grid-cols-2">{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} side />)}</ul>
       </Section>
 
       {/* POSTRES + BEBIDAS: en escritorio cada una en media pantalla, alineadas con el resto */}
@@ -631,8 +637,8 @@ export default function App() {
               {bebidas.map((b, i) => (
                 <li key={b.name} id={ancla(b.name)} style={stagger(i % 5)} className="reveal flex scroll-mt-4 rounded-xl items-center justify-between gap-2 max-[374px]:flex-wrap border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
                   <span className="flex min-w-0 items-center gap-3">
-                    <Thumb name={b.name} className="size-[4.5rem] rounded-2xl" />
-                    <span className="text-sm font-extrabold uppercase">{b.name}</span>
+                    <Thumb item={b} className="size-[4.5rem] rounded-2xl" />
+                    <span className="text-sm font-extrabold uppercase">{b.name}{detalle(b) && <span className="mt-0.5 block text-xs font-semibold normal-case text-cocoa/70">{detalle(b)}</span>}</span>
                   </span>
                   <span className="ml-auto flex max-w-40 flex-wrap items-center justify-end gap-2 max-[374px]:max-w-none min-[375px]:shrink-0">
                     <Price value={b.price} />

@@ -89,7 +89,7 @@ export const views: Record<string, View> = {
 
 // Foto de cada producto en el menú (public/img/menu), por nombre exacto como views: recortes sin fondo de las
 // fotos de estudio; las que solo tenían foto de Instagram se rehicieron en estudio con Magnific tomándola de
-// referencia. Agua natural, las latas, Limonada rosa, Jamaica y Horchata no tenían foto: se hicieron con Magnific
+// referencia. Agua, las latas, Limonada rosa, Jamaica y Horchata no tenían foto: se hicieron con Magnific
 // con el estilo de la Limonada. La del Sampler se rehízo con lo que dice su descripción (la de Instagram traía
 // elotitos y papas con queso).
 // Paquetes a 720 px de ancho, filas cuadradas de 288 px. Sin foto = "Foto pendiente".
@@ -103,7 +103,7 @@ const FOTOS: Record<string, string> = {
   Chocoflan: foto('chocoflan'), Cheesecake: foto('cheesecake'), 'Pastel de zanahoria': foto('pastel-de-zanahoria'),
   'Pastel de chocolate': foto('pastel-de-chocolate'), Limonada: foto('limonada'), 'Limonada rosa': foto('limonada-rosa'),
   Jamaica: foto('jamaica'), Horchata: foto('horchata'), 'Té de la casa': foto('te-de-la-casa'),
-  'Agua natural': foto('agua-natural'), 'Soda de bote': foto('soda-de-bote'), 'Dr. Pepper': foto('dr-pepper'), 'Té Arizona': foto('te-arizona'),
+  Agua: foto('agua-natural'), 'Soda de bote': foto('soda-de-bote'), 'Dr. Pepper': foto('dr-pepper'), 'Té Arizona': foto('te-arizona'),
   Panchas: foto('panchas'), 'Panchas Especiales': foto('panchas-especiales'),
   'Ensalada Boneless': foto('ensalada'), 'Dedos de queso': foto('dedos'), 'Individual Alitas': foto('individual'), 'Individual Boneless': foto('individual-boneless'), 'Paquete Kids': foto('kids'),
   Ranch: `${import.meta.env.BASE_URL}img/salsas/ranch.webp`, Queso: `${import.meta.env.BASE_URL}img/salsas/queso.webp`,
@@ -111,7 +111,8 @@ const FOTOS: Record<string, string> = {
 export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views[name]?.src
 
 // price '' = aún sin precio: se muestra "En sucursal" y no se puede agregar al pedido.
-export type Item = { name: string; price: number | string; desc?: string; tag?: string }
+// foto: la que se puso en la hoja; va antes que la de FOTOS.
+export type Item = { name: string; price: number | string; desc?: string; tag?: string; foto?: string }
 
 export const paquetes: Item[] = [
   { name: 'Paquete 1', price: 370, desc: '12 alitas, 6 aros, orden de papas.' },
@@ -191,7 +192,7 @@ export const postres: Item[] = [
 // hoja, en la descripción de cada bebida ("Jarra $150"), y esto se borra junto con "leer" en sheet.ts.
 const jarra = 'Jarra $120'
 export const bebidas: Item[] = [
-  { name: 'Agua natural', price: 22, desc: jarra },
+  { name: 'Agua', price: 22, desc: jarra },
   { name: 'Limonada', price: 37, desc: jarra },
   { name: 'Limonada rosa', price: 40, desc: jarra },
   { name: 'Jamaica', price: 37, desc: jarra },

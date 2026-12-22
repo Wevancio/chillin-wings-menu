@@ -1,6 +1,6 @@
 // Piezas de interfaz que comparten el menú, la vista de producto y el pedido.
-import type { CSSProperties } from 'react'
-import type { Item } from '@/menu'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { fotoDe, type Item } from '@/menu'
 
 const MXN = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
 // $1,050 en vez de $1050: los totales del pedido pasan de mil fácilmente.
@@ -58,4 +58,14 @@ export function Price({ value, invert }: { value: Item['price']; invert?: boolea
       {money(value)}
     </span>
   )
+}
+
+// Foto de un producto: la de la hoja, que llena su espacio; si no hay o no carga (en Drive es privada o se borró), src, la
+// del sitio. falta: lo que va si no hay ninguna. alt vacío: el nombre ya va junto a ella.
+export function Foto({ item, src = fotoDe(item.name), ajuste = 'object-contain', className = '', falta }: { item: Item; src?: string; ajuste?: string; className?: string; falta?: ReactNode }) {
+  const [rota, setRota] = useState<string>()
+  const hoja = item.foto !== rota && item.foto
+  const url = hoja || src
+  if (!url) return falta
+  return <img src={url} alt="" loading="lazy" decoding="async" onError={() => hoja && setRota(hoja)} className={`${hoja ? 'object-cover' : ajuste} ${className}`} />
 }

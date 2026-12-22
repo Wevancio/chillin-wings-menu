@@ -1,16 +1,17 @@
 // Pedido: carrito guardado en el teléfono. A domicilio se manda por WhatsApp al número principal, con la sucursal más
 // cercana al cliente; para recoger, el cliente llama a su sucursal más cercana y dicta lo que armó aquí.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { HORARIO_DOMICILIO, comoLlegar, conTel, fotoDe, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Punto, type Sucursal } from '@/menu'
+import { HORARIO_DOMICILIO, comoLlegar, conTel, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Punto, type Sucursal } from '@/menu'
 import { estado as horarioDe, useAhora } from '@/horario'
 import { AvisoCorto } from '@/privacidad'
 import type { Menu } from '@/sheet'
 import { calleDe, donde, type UbicacionApi } from '@/ubicacion'
-import { FOCUS, ICON, PRESS, Svg, money } from '@/ui'
+import { FOCUS, Foto, ICON, PRESS, Svg, money } from '@/ui'
 
 export type Opcion = { label: string; price: number }
+// tipo: natural o mineral, en las bebidas que se preparan con agua (conTipo).
 // nota: lo que se pide distinto ("sin tocino, ranch aparte"); no la tienen los pedidos guardados antes.
-export type Linea = { id: string; name: string; opcion: string; price: number; qty: number; salsa: string; conSalsa: boolean; nota?: string }
+export type Linea = { id: string; name: string; opcion: string; price: number; qty: number; salsa: string; conSalsa: boolean; tipo?: string; nota?: string }
 type Nueva = Omit<Linea, 'id' | 'qty'>
 
 // "90 / 180" con desc "6 o 12 piezas" → dos opciones; un número → una sola,
@@ -34,6 +35,10 @@ export function opciones(item: Item): Opcion[] {
 
 // Lleva salsa todo lo que tenga alitas o boneless, o lo diga en su descripción.
 export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless|panchas/i.test(texto)
+
+// Se piden con agua natural o mineral, al mismo precio: las limonadas y el agua sola (no "Agua de…").
+export const conTipo = (name: string) => /^(limonada|agua$)/i.test(name)
+const TIPOS = ['Natural', 'Mineral']
 
 // Tope por producto: un pedido más grande se arregla por teléfono.
 export const MAX = 50
@@ -87,7 +92,7 @@ export function ahorro(menu: Menu, p: Item): number {
 
 // "1 × Wings 6 pzas (salsa BBQ, sin apio): $115"
 const linea = (l: Linea) => {
-  const extra = [l.salsa && `salsa ${l.salsa}`, l.nota?.trim()].filter(Boolean).join(', ')
+  const extra = [l.salsa && `salsa ${l.salsa}`, l.tipo?.toLowerCase(), l.nota?.trim()].filter(Boolean).join(', ')
   return `${l.qty} × ${l.name}${l.opcion ? ` ${l.opcion}` : ''}${extra ? ` (${extra})` : ''}: ${money(l.price * l.qty)}`
 }
 
@@ -137,8 +142,8 @@ type Cart = {
   lineas: Linea[]
   salsas: Menu['salsas']
   agregar: (l: Nueva, qty?: number) => void
-  pedirSalsa: (l: Nueva, hecho: () => void) => void // abre "Elige tu salsa"; al tocar una, se agrega con ella
-  cambiar: (id: string, c: Partial<Pick<Linea, 'qty' | 'salsa' | 'nota'>>) => void
+  pedir: (l: Nueva, hecho?: () => void) => void // si falta elegir salsa, o natural o mineral, lo pregunta antes de agregar
+  cambiar: (id: string, c: Partial<Pick<Linea, 'qty' | 'salsa' | 'tipo' | 'nota'>>) => void
   vaciar: () => void
   abrir: () => void
 }
@@ -149,12 +154,12 @@ export function useCart() {
   return c
 }
 
-const mismo = (n: Nueva) => (l: Linea) => l.name === n.name && l.opcion === n.opcion && l.salsa === n.salsa && (l.nota ?? '') === (n.nota ?? '')
+const mismo = (n: Nueva) => (l: Linea) => l.name === n.name && l.opcion === n.opcion && l.salsa === n.salsa && l.tipo === n.tipo && (l.nota ?? '') === (n.nota ?? '')
 
 export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicacion: UbicacionApi; children: ReactNode }) {
   const [guardadas, setLineas] = useState(cargar)
   const [aviso, setAviso] = useState('')
-  const [pide, setPide] = useState<{ nueva: Nueva; hecho: () => void } | null>(null)
+  const [pide, setPide] = useState<{ nueva: Nueva; hecho?: () => void } | null>(null)
   const sheet = useRef<HTMLDialogElement>(null)
   const elegir = useRef<HTMLDialogElement>(null)
   useEffect(() => { localStorage.setItem(GUARDADO, JSON.stringify(guardadas)) }, [guardadas])
@@ -174,13 +179,17 @@ export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicac
       })
       // Lleva la cantidad para que el lector de pantalla lo anuncie también al agregar otro igual.
       const ya = lineas.find(mismo(n))?.qty ?? 0
-      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}${n.nota ? `, ${n.nota}` : ''}. Llevas ${cantidad(ya + qty)} en tu pedido.`)
+      setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}${n.tipo ? ` ${n.tipo}` : ''}${n.nota ? `, ${n.nota}` : ''}. Llevas ${cantidad(ya + qty)} en tu pedido.`)
     },
-    pedirSalsa: (nueva, hecho) => { setPide({ nueva, hecho }); elegir.current?.showModal() },
+    pedir: (nueva, hecho) => {
+      if (nueva.conSalsa || conTipo(nueva.name)) { setPide({ nueva, hecho }); elegir.current?.showModal() } else { cart.agregar(nueva); hecho?.() }
+    },
     cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c, qty: cantidad(c.qty ?? l.qty) } : l)).filter((l) => l.qty > 0)),
     vaciar: () => setLineas([]),
     abrir: () => sheet.current?.showModal(),
   }
+
+  const elegido = (c: Partial<Nueva>) => { if (pide) { cart.agregar({ ...pide.nueva, ...c }); pide.hecho?.() } elegir.current?.close() }
 
   return (
     <CartCtx.Provider value={cart}>
@@ -190,21 +199,23 @@ export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicac
       <CartSheet ref={sheet} menu={menu} ubicacion={ubicacion} />
       <dialog
         ref={elegir}
-        aria-labelledby="elige-salsa"
+        aria-labelledby="elige"
         onClick={(e) => e.target === e.currentTarget && elegir.current?.close()}
         className="product-view m-0 mt-auto w-full max-w-none rounded-t-[2rem] bg-white p-0 font-display text-cocoa shadow-2xl sm:m-auto sm:max-w-md sm:rounded-[2rem]"
       >
         <div className="p-5 pb-8">
           <div className="mb-4 flex items-start gap-3">
             <div className="flex-1">
-              <h2 id="elige-salsa" className="text-2xl font-black uppercase leading-tight">Elige tu salsa</h2>
+              <h2 id="elige" className="text-2xl font-black uppercase leading-tight">{pide && !pide.nueva.conSalsa ? '¿Natural o mineral?' : 'Elige tu salsa'}</h2>
               {pide && <p className="mt-1 text-sm font-semibold text-cocoa/70">{pide.nueva.name}{pide.nueva.opcion && ` ${pide.nueva.opcion}`} · {money(pide.nueva.price)}</p>}
             </div>
             <button type="button" onClick={() => elegir.current?.close()} aria-label="Cerrar sin agregar" className={`grid size-11 shrink-0 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
               <Svg d={ICON.close} className="size-5" />
             </button>
           </div>
-          <SalsaChips onPick={(salsa) => { if (pide) { cart.agregar({ ...pide.nueva, salsa }); pide.hecho() } elegir.current?.close() }} />
+          {pide && !pide.nueva.conSalsa
+            ? <div className="grid grid-cols-2 gap-2">{TIPOS.map((tipo) => <button key={tipo} type="button" onClick={() => elegido({ tipo })} className={`min-h-14 rounded-full bg-paper text-base font-extrabold uppercase hover:bg-cocoa/[0.06] ${PRESS} ${FOCUS}`}>{tipo}</button>)}</div>
+            : <SalsaChips onPick={(salsa) => elegido({ salsa })} />}
         </div>
       </dialog>
     </CartCtx.Provider>
@@ -231,18 +242,17 @@ export function SalsaChips({ value, onPick }: { value?: string; onPick: (salsa: 
   )
 }
 
-// "+ Agregar": suma una pieza al pedido y confirma con una palomita. Si lleva salsa, primero la pregunta.
+// "+ Agregar": suma una pieza al pedido y confirma con una palomita. Si hay algo que elegir, primero lo pregunta.
 export function AddButton({ name, opcion, salsa = false, light, compact }: { name: string; opcion: Opcion; salsa?: boolean; light?: boolean; compact?: boolean }) {
-  const { agregar, pedirSalsa } = useCart()
+  const { pedir } = useCart()
   const [ok, setOk] = useState(false)
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1200); return () => clearTimeout(t) }, [ok])
   const nueva = { name, opcion: opcion.label, price: opcion.price, salsa: '', conSalsa: salsa }
-  const hecho = () => setOk(true)
   const label = opcion.label ? `${opcion.label} · ${money(opcion.price)}` : 'Agregar'
   return (
     <button
       type="button"
-      onClick={() => { if (salsa) pedirSalsa(nueva, hecho); else { agregar(nueva); hecho() } }}
+      onClick={() => pedir(nueva, () => setOk(true))}
       aria-label={`Agregar ${name}${opcion.label ? ` ${opcion.label}` : ''} al pedido`}
       className={`inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-sm font-extrabold uppercase ${compact ? 'size-11 shrink-0' : 'px-4'} ${PRESS} ${FOCUS} ${
         ok ? 'bg-cocoa text-white' : light ? 'bg-white text-ember hover:bg-paper' : 'bg-ember text-white hover:bg-flame'
@@ -284,7 +294,7 @@ function CartBar() {
 // Para completar el pedido con un toque: bebidas, postres y ranch o queso. Va fija arriba del total para que se vea
 // aunque el pedido sea largo, y nada cambia de lugar al agregar: así se pueden tocar varias seguidas.
 function Sugerencias({ menu }: { menu: Menu }) {
-  const { lineas, agregar } = useCart()
+  const { lineas, pedir } = useCart()
   const items = [...menu.bebidas, ...menu.postres, ...menu.extras.filter((e) => !conSalsa(e.name))].filter((x) => opciones(x).length)
   if (!items.length) return null
   return (
@@ -298,11 +308,11 @@ function Sugerencias({ menu }: { menu: Menu }) {
             <li key={x.name} className="shrink-0">
               <button
                 type="button"
-                onClick={() => agregar({ name: x.name, opcion: o.label, price: o.price, salsa: '', conSalsa: false })}
+                onClick={() => pedir({ name: x.name, opcion: o.label, price: o.price, salsa: '', conSalsa: false })}
                 aria-label={`Agregar ${x.name}, ${money(o.price)}${n ? `. Llevas ${n}` : ''}`}
                 className={`flex min-h-14 items-center gap-2 rounded-2xl bg-paper py-1 pl-1.5 pr-3 text-left hover:bg-cocoa/[0.08] ${PRESS} ${FOCUS}`}
               >
-                {fotoDe(x.name) && <img src={fotoDe(x.name)} alt="" loading="lazy" className="size-11 object-contain" />}
+                <Foto item={x} className="size-11 rounded-xl" />
                 <span className="text-xs font-extrabold leading-tight">{x.name}<span className="block text-sm tabular-nums text-ember">{money(o.price)}</span></span>
                 <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-black tabular-nums text-white ${n ? 'bg-cocoa' : 'bg-ember'}`}>{n || <Svg d={ICON.plus} />}</span>
               </button>
@@ -337,6 +347,8 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
   const [notas, setNotas] = useState('')
   const [intento, setIntento] = useState(false) // ya tocó enviar con algo pendiente: ahora sí se le dice qué falta
   const sinSalsa = lineas.filter((l) => l.conSalsa && !l.salsa).length
+  const sinTipo = lineas.filter((l) => conTipo(l.name) && !l.tipo).length // pedidos guardados antes de esta opción
+  const sinElegir = sinSalsa + sinTipo
   const close = () => ref.current?.close()
   const irMenu = () => { close(); verPaquetes() }
 
@@ -481,6 +493,15 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
                       </select>
                     </label>
                   )}
+                  {conTipo(l.name) && (
+                    <label className="mt-3 block">
+                      <span className={`mb-1 block text-xs font-bold uppercase ${l.tipo ? 'text-cocoa/60' : 'text-ember'}`}>¿Natural o mineral?</span>
+                      <select data-falta={!l.tipo || undefined} value={l.tipo ?? ''} onChange={(e) => cambiar(l.id, { tipo: e.target.value })} className={`${CAMPO} ${l.tipo ? '' : 'ring-2 ring-ember/60'}`}>
+                        <option value="" disabled>Elige una…</option>
+                        {TIPOS.map((x) => <option key={x}>{x}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <label className="mt-3 block">
                     <span className={ETIQUETA}>Nota (opcional)</span>
                     <input value={l.nota ?? ''} onChange={(e) => cambiar(l.id, { nota: e.target.value })} maxLength={80} className={CAMPO} placeholder="Ej. sin tocino, ranch aparte" />
@@ -612,9 +633,9 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
             </div>
             {paso === 1 ? (
               <>
-                {sinSalsa > 0 && <p className="mb-2 text-center text-sm font-bold text-ember">Falta elegir salsa en {sinSalsa === 1 ? '1 producto' : `${sinSalsa} productos`}.</p>}
+                {sinElegir > 0 && <p className="mb-2 text-center text-sm font-bold text-ember">Falta elegir {[sinSalsa && 'salsa', sinTipo && 'natural o mineral'].filter(Boolean).join(' y ')} en {sinElegir === 1 ? '1 producto' : `${sinElegir} productos`}.</p>}
                 {/* Solo pasa con pedidos guardados antes de que la salsa se eligiera al agregar */}
-                <button type="button" onClick={() => { if (sinSalsa) irA('[data-falta]'); else { setIntento(false); setPaso(2); buscar() } }} className={`${BOTON} bg-ember hover:bg-flame`}>
+                <button type="button" onClick={() => { if (sinElegir) irA('[data-falta]'); else { setIntento(false); setPaso(2); buscar() } }} className={`${BOTON} bg-ember hover:bg-flame`}>
                   Continuar
                 </button>
               </>

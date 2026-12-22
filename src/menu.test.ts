@@ -3,7 +3,7 @@
 import { expect, test, vi } from 'vitest'
 import { HORARIO_DOMICILIO, conTel, masCercana, personas, sucursales, views } from '@/menu'
 import { estado, general } from '@/horario'
-import { cantidad, ahorro, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
+import { cantidad, ahorro, conTipo, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 import { calleDe, limpiar } from '@/ubicacion'
 
@@ -31,6 +31,12 @@ test('lee la hoja: comas entre comillas, moneda, dos tamaños, sin precio y ocul
   expect(m.bebidas).toEqual([{ name: 'Limonada', price: 37 }])
   // La hoja no trae salsas: se usan las guardadas para que se pueda pedir alitas.
   expect(m.salsas).toEqual(FALLBACK.salsas)
+})
+
+test('foto de la hoja: el link de un archivo de Drive; lo demás se ignora', () => {
+  const foto = (s: string) => toMenu(parseCSV(`Sección,Nombre,Precio,Foto\nSides,Papas,95,${s}`))!.sides[0].foto
+  expect(foto('https://drive.google.com/file/d/1aB_c-9/view?usp=sharing')).toBe('https://lh3.googleusercontent.com/d/1aB_c-9=w800')
+  for (const s of ['', 'papas.jpg', 'https://drive.google.com/drive/folders/1aB', 'https://otro.com/file/d/1aB']) expect(foto(s)).toBeUndefined()
 })
 
 test('una hoja sin columnas conocidas no reemplaza el menú', () => {
@@ -94,20 +100,27 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
     { id: '2', name: 'Wings', opcion: '6 pzas', price: 115, qty: 1, salsa: 'BBQ', conSalsa: true },
     { id: '3', name: 'Panchas Especiales', opcion: '', price: 180, qty: 1, salsa: 'Mango', conSalsa: true, nota: ' sin tocino ' },
     { id: '4', name: 'Orden de papas', opcion: '', price: 95, qty: 1, salsa: '', conSalsa: false, nota: 'bien doradas' },
+    { id: '5', name: 'Limonada', opcion: 'Jarra', price: 120, qty: 1, salsa: '', conSalsa: false, tipo: 'Mineral', nota: 'sin hielo' },
   ]
-  expect(total(lineas)).toBe(2490)
+  expect(total(lineas)).toBe(2610)
   const texto = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '' })
   expect(texto).toContain('Quiero pedir a domicilio')
   expect(texto).toContain('• 2 × Paquete 3: $2,100')
   expect(texto).toContain('• 1 × Wings 6 pzas (salsa BBQ): $115')
   expect(texto).toContain('• 1 × Panchas Especiales (salsa Mango, sin tocino): $180')
   expect(texto).toContain('• 1 × Orden de papas (bien doradas): $95')
-  expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,510') // el envío se suma al total
+  expect(texto).toContain('• 1 × Limonada Jarra (mineral, sin hielo): $120')
+  expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,630') // el envío se suma al total
   expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja') // sin GPS no va el link del mapa
   expect(texto).toContain('Hora: Lo antes posible')
   expect(mensaje(lineas, { direccion: 'Navojoa 615', nombre: 'Ana', hora: '', notas: '' })).not.toContain('Sucursal')
   const conGps = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '', ubicacion: { lat: 31.3, lng: -110.94 } })
   expect(conGps).toContain('Entregar en: Navojoa 615, Kennedy\nUbicación: https://www.google.com/maps/dir/?api=1&destination=31.3,-110.94\nSucursal')
+})
+
+test('natural o mineral: solo en las limonadas y el agua', () => {
+  expect(FALLBACK.bebidas.map((b) => b.name).filter(conTipo)).toEqual(['Agua', 'Limonada', 'Limonada rosa'])
+  expect(conTipo('Agua de jamaica')).toBe(false)
 })
 
 test('cada "Ver qué lleva" es de un producto del menú, sus fotos existen y los marcados van primero', () => {
