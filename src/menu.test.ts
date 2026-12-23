@@ -2,7 +2,7 @@
 // También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
 import { expect, test, vi } from 'vitest'
 import { HORARIO_DOMICILIO, conTel, masCercana, personas, sucursales, views } from '@/menu'
-import { estado, general } from '@/horario'
+import { estado, general, semana } from '@/horario'
 import { cantidad, ahorro, conTipo, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 import { calleDe, limpiar } from '@/ubicacion'
@@ -116,6 +116,13 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   expect(mensaje(lineas, { direccion: 'Navojoa 615', nombre: 'Ana', hora: '', notas: '' })).not.toContain('Sucursal')
   const conGps = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '', ubicacion: { lat: 31.3, lng: -110.94 } })
   expect(conGps).toContain('Entregar en: Navojoa 615, Kennedy\nUbicación: https://www.google.com/maps/dir/?api=1&destination=31.3,-110.94\nSucursal')
+})
+
+test('horario para Google: días en inglés, 24 horas y sin los días cerrados', () => {
+  const dias = semana(['Lunes: cerrado', 'Martes a jueves: 1:00 PM a 9:30 PM', 'Viernes a domingo: 12:00 PM a 10:00 PM'])
+  expect(dias.map((d) => `${d.dayOfWeek} ${d.opens}-${d.closes}`)).toEqual([
+    'Sunday 12:00-22:00', 'Tuesday 13:00-21:30', 'Wednesday 13:00-21:30', 'Thursday 13:00-21:30', 'Friday 12:00-22:00', 'Saturday 12:00-22:00',
+  ])
 })
 
 test('natural o mineral: solo en las limonadas y el agua', () => {

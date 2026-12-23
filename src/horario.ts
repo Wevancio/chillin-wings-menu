@@ -22,6 +22,12 @@ function turno(hours: string[], dia: number) {
   }
 }
 
+// El horario de la semana como lo lee Google (schema.org): "Friday", "13:00", "22:00".
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const h24 = (t: string) => `${String(Math.floor(minutos(t) / 60)).padStart(2, '0')}:${String(minutos(t) % 60).padStart(2, '0')}`
+export const semana = (hours: string[]) =>
+  DAYS.flatMap((dayOfWeek, d) => { const t = turno(hours, d); return t ? [{ '@type': 'OpeningHoursSpecification', dayOfWeek, opens: h24(t.abre), closes: h24(t.cierra) }] : [] })
+
 // en: minutos que faltan para abrir (0 si está abierta), para saber cuál abre primero.
 export type Estado = { abierta: boolean; texto: string; en: number }
 
@@ -48,7 +54,8 @@ export function general(ahora = new Date()): Estado | undefined {
 
 // La hora, al día aunque la página se quede abierta.
 export function useAhora() {
-  const [ahora, setAhora] = useState(() => new Date())
+  // Al escribir el HTML (previo.tsx) no hay "ahora": con una fecha inválida no se dice ni abierto ni cerrado.
+  const [ahora, setAhora] = useState(() => new Date(typeof window === 'undefined' ? NaN : Date.now()))
   useEffect(() => { const t = setInterval(() => setAhora(new Date()), 60_000); return () => clearInterval(t) }, [])
   return ahora
 }

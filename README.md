@@ -13,6 +13,10 @@ Menú en línea de Chillin Wings (Nogales, Sonora, desde 2010): React + Tailwind
 - **Fotos del sitio:** `public/img/menu` (miniaturas por nombre exacto del producto, en `src/menu.ts`), `public/img/productos` ("Ver qué lleva"), `public/img/ingredientes` (lo que lleva cada uno), `public/img/salsas` (vasitos). Al cambiar una foto, sube el `?v=` en `src/menu.ts`.
 - **Sucursales, horarios y WhatsApp:** `src/menu.ts`.
 
+## Google
+
+La dirección principal es la de Vercel; la copia de GitHub Pages se lo dice a Google (`canonical`). Al construir, el menú va escrito en el HTML con los precios que tenga la hoja en ese momento, junto con los datos de cada sucursal (`src/previo.tsx`). `/v2/` va marcada para que no salga en las búsquedas. Si hay dominio propio, cambia la dirección en `index.html`, `src/previo.tsx`, `public/robots.txt` y `public/sitemap.xml`.
+
 ## Correr en local
 
 ```sh

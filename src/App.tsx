@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { comoLlegar, conTel, floating, fmtKm, fmtTel, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
+import { FB, IG, comoLlegar, conTel, floating, fmtKm, fmtTel, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
 import { estado, general, useAhora } from '@/horario'
 import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, conTipo, opciones } from '@/pedido'
 import { AvisoCorto, EnlaceAviso } from '@/privacidad'
@@ -18,8 +18,6 @@ const NAV = [
   ['sucursales', 'Sucursales'],
 ] as const
 
-const IG = 'https://www.instagram.com/chillinwingsnogales/'
-const FB = 'https://www.facebook.com/chillinwingsnogales'
 const YEAR = new Date().getFullYear()
 
 

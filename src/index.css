@@ -34,6 +34,10 @@ body { margin: 0; background: var(--color-paper); font-family: var(--font-displa
 .js-reveal .cat-nav:is([data-stuck], :focus-within) { translate: none; opacity: 1; pointer-events: auto; }
 .js-reveal .cat-nav:is([data-stuck], :focus-within) li { opacity: 1; translate: none; transition-delay: calc(120ms + var(--i, 0) * 40ms); }
 
+/* El menú escrito en el HTML para los buscadores (previo.tsx): escondido hasta que React pone el vivo, para que la
+   portada no se anime dos veces ni se vea un precio anterior. Sin JS sí se ve. */
+.js-reveal #previo { visibility: hidden; }
+
 /* La píldora se desliza de un acceso a otro (el recorte lo pone useActiveSection) */
 .nav-pill { transition: clip-path 300ms var(--ease-snap); }
 

@@ -224,6 +224,8 @@ export const conTel = sucursales.filter((s): s is Sucursal & { tel: string } => 
 // El único WhatsApp, el de la sucursal principal (lo aclaró el restaurante en dic 2026): recibe los pedidos a
 // domicilio, y el mensaje dice la sucursal más cercana al cliente.
 export const WHATSAPP = '526311985510'
+export const IG = 'https://www.instagram.com/chillinwingsnogales/'
+export const FB = 'https://www.facebook.com/chillinwingsnogales'
 // Para el aviso de privacidad (privacidad.tsx). Lo da el dueño; lo que empieza con "[" se ve marcado como pendiente.
 export const RESPONSABLE = {
   nombre: '[PENDIENTE: nombre o razón social]',
