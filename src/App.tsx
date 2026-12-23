@@ -103,7 +103,7 @@ function Row({ item, i, paquete, side, children }: { item: Item; i: number; paqu
   const grande = !!foto || (!!paquete && !!personas(item.desc)?.endsWith('personas'))
   // Un solo botón cabe junto al texto; dos o más bajan a todo lo ancho en filas angostas.
   const uno = opciones(item).length <= 1
-  const marco = foto ? 'w-full @max-md:col-span-2 aspect-[7/5] @md:aspect-square'
+  const marco = foto ? 'w-full @max-md:col-span-2 aspect-[6/5]'
     : paquete ? `w-full @md:aspect-[4/3] ${grande ? '@max-md:col-span-2 @max-md:aspect-[3/2]' : 'row-span-2 aspect-[4/3]'}`
     : `${side ? 'w-full aspect-square' : 'size-28'} ${uno ? 'row-span-2' : ''}`
   return (
@@ -112,7 +112,7 @@ function Row({ item, i, paquete, side, children }: { item: Item; i: number; paqu
       <div className={`grid grid-cols-[7rem_1fr] items-start gap-x-4 gap-y-3 ${paquete || side ? 'min-[360px]:grid-cols-[9rem_1fr]' : ''} ${foto ? '@md:grid-cols-[16rem_1fr]' : paquete || side ? '@md:grid-cols-[12rem_1fr]' : ''}`}>
         <VerFoto name={item.name} className={`rounded-2xl @md:row-span-2 ${marco}`}>
           {foto
-            ? <Foto item={item} src={foto.src} ajuste="object-cover object-[50%_75%]" className="size-full rounded-2xl" />
+            ? <Foto item={item} src={foto.src} className="size-full rounded-2xl" />
             : <Thumb item={item} className="size-full rounded-2xl" />}
         </VerFoto>
         <div className={`min-w-0 ${grande ? '@max-md:col-span-2' : ''}`}>

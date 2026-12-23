@@ -17,7 +17,7 @@ export const floating = {
 // shortcut: se enlaza por el nombre exacto del producto; si lo cambian en la hoja, ese producto pierde su vista.
 export type Ingrediente = { label: string; img: string; x?: number; y?: number }
 export type View = { src: string; alt: string; lleva: Ingrediente[]; cambios?: string[] }
-const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp?v=2`
+const prod = (f: string) => `${import.meta.env.BASE_URL}img/productos/${f}.webp?v=3`
 const ing = (label: string, f: string, x?: number, y?: number): Ingrediente => ({ label, img: `${import.meta.env.BASE_URL}img/ingredientes/${f}.webp`, x, y })
 const SIN = ['sin queso', 'sin ranch', 'sin tocino']
 
@@ -43,8 +43,8 @@ export const views: Record<string, View> = {
   'Paquete 4': paquete4,
   'Paquete 5': paquete4,
   'Individual Alitas': { src: prod('individual'), alt: 'Paquete individual con alitas, aros de cebolla y dedos de queso', lleva: [
-    ing('Alitas en tu salsa', 'alitas', 25.6, 67.1), ing('Aros de cebolla', 'aros', 55.6, 78.9), ing('Dedos de queso', 'dedos', 71.1, 57.9),
-    ing('Zanahoria', 'zanahoria', 51, 62), ing('Apio', 'apio', 59, 49), ranch,
+    ing('Alitas en tu salsa', 'alitas', 25.6, 61.2), ing('Aros de cebolla', 'aros', 55.6, 73), ing('Dedos de queso', 'dedos', 71.1, 52),
+    ing('Zanahoria', 'zanahoria', 51, 56.1), ing('Apio', 'apio', 59, 43.1), ranch,
   ] },
   'Individual Boneless': { src: prod('individual-boneless'), alt: 'Paquete individual con boneless, aros de cebolla y dedos de queso', lleva: [
     ing('Boneless en tu salsa', 'boneless', 40, 60), ing('Aros de cebolla', 'aros', 70, 63), ing('Dedos de queso', 'dedos', 73, 49),
@@ -54,20 +54,20 @@ export const views: Record<string, View> = {
     ing('Boneless en tu salsa', 'boneless', 38, 60), ing('Papas sazonadas', 'papas', 64, 45), ranch,
   ] },
   'Paquete Kids': { src: prod('kids'), alt: 'Paquete Kids con boneless, dedos de queso y papas', lleva: [
-    ing('Boneless', 'boneless-natural', 34.4, 76.3), ing('Dedos de queso', 'dedos', 21.1, 55.3), ing('Papas sazonadas', 'papas', 70, 67.1),
-    ing('Zanahoria', 'zanahoria', 40, 58), ing('Apio', 'apio', 47, 46), ranch,
+    ing('Boneless', 'boneless-natural', 34.4, 70.4), ing('Dedos de queso', 'dedos', 21.1, 49.4), ing('Papas sazonadas', 'papas', 70, 61.2),
+    ing('Zanahoria', 'zanahoria', 40, 52.1), ing('Apio', 'apio', 47, 40.1), ranch,
   ] },
   Wings: { src: prod('alitas'), alt: 'Canasta de alitas en dos salsas', lleva: [ing('Alitas', 'alitas', 36.7, 63.2), ing('Tu salsa', 'salsa', 61.1, 53.9), ranch] },
   Boneless: { src: prod('boneless'), alt: 'Boneless en salsa con zanahoria, apio y ranch', lleva: [
-    ing('Boneless en tu salsa', 'boneless', 50, 60), ing('Ranch', 'ranch', 56, 46), ing('Zanahoria', 'zanahoria', 36.7, 62), ing('Apio', 'apio', 63, 68),
+    ing('Boneless en tu salsa', 'boneless', 50, 54.1), ing('Ranch', 'ranch', 56, 40.1), ing('Zanahoria', 'zanahoria', 36.7, 56.1), ing('Apio', 'apio', 63, 62.1),
   ] },
   Panchas: { src: prod('panchas'), alt: 'Panchas: papas con queso, ranch y tocino', lleva: [
     ing('Papas sazonadas', 'papas', 30, 67.1), ing('Queso', 'queso', 44.4, 50), ing('Ranch', 'ranch', 41.1, 76.3), ing('Tocino', 'tocino', 50, 36.8),
     ing('Tu salsa', 'salsa'),
   ], cambios: SIN },
   'Panchas Especiales': { src: prod('panchas-especiales'), alt: 'Panchas Especiales con boneless en salsa', lleva: [
-    ing('Papas sazonadas', 'papas', 57, 76), ing('Queso', 'queso', 33, 70), ing('Ranch', 'ranch', 47, 62), ing('Tocino', 'tocino', 56, 40),
-    ing('Trocitos de boneless', 'boneless', 40, 47), ing('Tu salsa', 'salsa'),
+    ing('Papas sazonadas', 'papas', 51.7, 76), ing('Queso', 'queso', 27.7, 70), ing('Ranch', 'ranch', 41.7, 62), ing('Tocino', 'tocino', 50.7, 40),
+    ing('Trocitos de boneless', 'boneless', 34.7, 47), ing('Tu salsa', 'salsa'),
   ], cambios: SIN },
   'Panchas Familiares': { src: prod('panchas-familiares'), alt: 'Charola familiar de panchas con boneless', lleva: [
     ing('Papas sazonadas', 'papas', 50, 78), ing('Queso', 'queso', 20, 56), ing('Ranch', 'ranch', 36, 62), ing('Tocino', 'tocino', 47, 37),

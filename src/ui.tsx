@@ -60,12 +60,12 @@ export function Price({ value, invert }: { value: Item['price']; invert?: boolea
   )
 }
 
-// Foto de un producto: la de la hoja, que llena su espacio; si no hay o no carga (en Drive es privada o se borró), src, la
+// Foto de un producto: la de la hoja, completa y sin recortar; si no hay o no carga (en Drive es privada o se borró), src, la
 // del sitio. falta: lo que va si no hay ninguna. alt vacío: el nombre ya va junto a ella.
-export function Foto({ item, src = fotoDe(item.name), ajuste = 'object-contain', className = '', falta }: { item: Item; src?: string; ajuste?: string; className?: string; falta?: ReactNode }) {
+export function Foto({ item, src = fotoDe(item.name), className = '', falta }: { item: Item; src?: string; className?: string; falta?: ReactNode }) {
   const [rota, setRota] = useState<string>()
   const hoja = item.foto !== rota && item.foto
   const url = hoja || src
   if (!url) return falta
-  return <img src={url} alt="" loading="lazy" decoding="async" onError={() => hoja && setRota(hoja)} className={`${hoja ? 'object-cover' : ajuste} ${className}`} />
+  return <img src={url} alt="" loading="lazy" decoding="async" onError={() => hoja && setRota(hoja)} className={`object-contain ${className}`} />
 }
