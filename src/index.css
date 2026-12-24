@@ -19,7 +19,9 @@
     }
 }
 
-html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+/* En teles y monitores grandes todo crece junto (letra, fotos y espacios van en rem) para no dejar el menú angosto en medio.
+   El alto lo limita en pantallas muy anchas; en celulares y laptops chicas se queda en 100%. */
+html { font-size: max(100%, min(100vw / 88, 100vh / 45)); scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
 /* Montserrat en todo, también en lo que vive fuera de <main> (pie, barra del pedido) */
 body { margin: 0; background: var(--color-paper); font-family: var(--font-display); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 
