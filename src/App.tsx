@@ -620,7 +620,7 @@ export default function App() {
       {/* SIDES */}
       <Section id="sides" className="bg-white">
         <Heading kicker="pa' acompañar" title="Sides" />
-        <ul className="grid gap-x-10 md:grid-cols-2">{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} side />)}</ul>
+        <ul className="grid gap-x-10 lg:grid-cols-2">{sides.map((s, i) => <Row key={s.name} item={s} i={i % 4} side />)}</ul>
       </Section>
 
       {/* POSTRES + BEBIDAS: en escritorio cada una en media pantalla, alineadas con el resto */}
