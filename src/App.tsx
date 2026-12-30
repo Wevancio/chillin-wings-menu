@@ -408,9 +408,9 @@ const vaso = (name: string) => {
   return VASOS.includes(k) ? `${import.meta.env.BASE_URL}img/salsas/${ARCHIVO[k] ?? k}.webp` : undefined
 }
 
-function Vasito({ name, color, small }: { name: string; color?: string; small?: boolean }) {
+function Vasito({ name, color }: { name: string; color?: string }) {
   const src = vaso(name)
-  const size = small ? 'size-10' : 'size-[4.5rem] sm:size-20'
+  const size = 'size-[4.5rem] sm:size-20'
   if (src) return <img src={src} alt="" width={320} height={320} loading="lazy" className={`${size} shrink-0 drop-shadow-[0_6px_8px_rgb(61_11_11/0.22)]`} />
   if (!color) return null
   return (
@@ -592,8 +592,8 @@ export default function App() {
             <span>Más picante</span><span>Más suave</span>
           </div>
           <div className="heat-bar h-3 rounded-full bg-gradient-to-r from-ember via-flame to-gold" />
-          {/* Filas centradas: cuadra con las salsas que traiga la hoja (9 caben en una fila en escritorio, 3×3 en celular) */}
-          <ul className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-6 lg:gap-x-2">
+          {/* Filas centradas: cuadra con las salsas que traiga la hoja (10 caben en una fila en escritorio) */}
+          <ul className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-6 lg:gap-x-0 xl:gap-x-1">
             {salsas.map((s, i) => (
               <li key={s.name} id={ancla(`Salsa ${s.name}`)} className="reveal scroll-mt-4 rounded-2xl" style={stagger(i)}>
                 <div className="flex w-20 flex-col items-center gap-2 text-center sm:w-24">
@@ -608,11 +608,12 @@ export default function App() {
         {/* Lo que sí se cobra va aparte, para que nadie agregue una salsa extra creyendo que elige la de sus alitas */}
         <div className="reveal mt-10">
           <h3 className="text-2xl font-black uppercase">¿Quieres extra?</h3>
-          <ul className="mt-2 grid gap-x-10 sm:grid-cols-3">
+          {/* En celular, filas como las de Bebidas; desde sm, centrados bajo su vasito como las salsas de arriba */}
+          <ul className="mt-2 grid gap-x-3 sm:mt-6 sm:grid-cols-3">
             {extras.map((e) => (
-              <li key={e.name} id={ancla(e.name)} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2 rounded-xl border-b border-dashed border-cocoa/15 py-3 last:border-0 sm:border-0">
-                <span className="flex items-center gap-3 font-extrabold uppercase"><Vasito name={e.name} small /><span>{e.name}{e.desc && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
-                <span className="ml-auto flex flex-wrap items-center justify-end gap-2"><Price value={e.price} /><Agregar item={e} salsa={/^salsa/i.test(e.name)} /></span>
+              <li key={e.name} id={ancla(e.name)} className="flex scroll-mt-4 items-center justify-between gap-2 rounded-xl border-b border-dashed border-cocoa/15 py-3 last:border-0 max-[374px]:flex-wrap sm:flex-col sm:justify-start sm:gap-3 sm:border-0">
+                <span className="flex min-w-0 items-center gap-3 font-extrabold uppercase sm:flex-col sm:gap-2 sm:text-center"><Vasito name={e.name} /><span>{e.name}{e.desc && opciones(e).length < 2 && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
+                <span className="ml-auto flex max-w-40 shrink-0 flex-wrap items-center justify-end gap-2 max-[374px]:max-w-none sm:ml-0 sm:max-w-none sm:shrink sm:justify-center"><Price value={e.price} /><Agregar item={e} salsa={/^salsa/i.test(e.name)} light /></span>
               </li>
             ))}
           </ul>
