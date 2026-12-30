@@ -1,7 +1,7 @@
 // Si una sucursal está abierta ahora, leído de su horario escrito en menu.ts ("Lunes a jueves: 1:00 PM a 9:00 PM",
 // "Viernes y sábado: …", "Lunes: cerrado"). La prueba revisa que todos los horarios tengan esa forma.
 import { useEffect, useState } from 'react'
-import { sucursales } from '@/menu'
+import { sucursales, type Sucursal } from '@/menu'
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const LINEA = /^(\S+)(?: [ay] (\S+))?: (?:cerrado|(\d+:\d+ [AP]M) a (\d+:\d+ [AP]M))$/i
@@ -46,9 +46,25 @@ export function estado(hours: string[], ahora = new Date()): Estado | undefined 
   }
 }
 
+// Cerrada por temporada: todavía no llega su día de reabrir (a las 0:00 de Sonora).
+const reabre = (s: Sucursal) => Date.parse(`${s.reabre}T00:00:00-07:00`)
+export const cerrada = (s: Sucursal, ahora: Date) => ahora.getTime() < reabre(s)
+const DIA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Hermosillo' })
+export const estadoDe = (s: Sucursal, ahora = new Date()): Estado | undefined =>
+  cerrada(s, ahora) ? { abierta: false, texto: `Cerrado · reabre el ${DIA.format(reabre(s))}`, en: (reabre(s) - ahora.getTime()) / 60_000 } : estado(s.hours, ahora)
+
+// Si un pedido a domicilio se puede entregar a esa hora ("15:30"; vacía = lo antes posible). Devuelve qué corregir.
+export function revisaHora(hora: string, hours: string[], ahora: Date): string | undefined {
+  const hoy = estado(hours, ahora)
+  if (!hora) return hoy && !hoy.abierta ? 'Ahora no hay envíos: elige para qué hora lo quieres.' : undefined
+  const pedida = new Date(`${new Date(ahora.getTime() - 7 * 3600_000).toISOString().slice(0, 10)}T${hora}:00-07:00`)
+  if (!estado(hours, pedida)?.abierta) return `A esa hora no hay envíos. ${hours.join('. ')}.`
+  if (hoy?.abierta && pedida.getTime() < ahora.getTime() - 60_000) return 'Esa hora ya pasó. Elige otra o déjala vacía.'
+}
+
 // El negocio completo: abierto si lo está alguna sucursal; si no, cuándo abre la primera.
 export function general(ahora = new Date()): Estado | undefined {
-  const [primera] = sucursales.flatMap((s) => estado(s.hours, ahora) ?? []).sort((a, b) => a.en - b.en)
+  const [primera] = sucursales.flatMap((s) => estadoDe(s, ahora) ?? []).sort((a, b) => a.en - b.en)
   return primera?.abierta ? { ...primera, texto: 'Abierto ahora' } : primera
 }
 

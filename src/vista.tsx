@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { views, type Ingrediente, type View } from '@/menu'
 import type { Menu } from '@/sheet'
-import { MAX, SalsaChips, ahorro, conSalsa, opciones, useCart, type Opcion } from '@/pedido'
+import { AvisoFalta, MAX, Pregunta, Preguntas, ahorro, conSalsa, opciones, useCart, useEleccion, type Opcion } from '@/pedido'
 import { FOCUS, ICON, PRESS, Svg, money, reduced, stagger } from '@/ui'
 
 const NOMBRES = Object.keys(views)
@@ -83,15 +83,11 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
   const v = views[name]
   const spots = puntos(v)
   const { kicker, desc, ahorra, ops } = pedirDe(name, menu)
-  const pideSalsa = conSalsa(`${name} ${desc ?? ''}`)
   const { agregar, abrir } = useCart()
   const [run, setRun] = useState(0) // cambia para volver a armar el plato
   const [on, setOn] = useState<number | null>(null)
-  const [op, setOp] = useState(0)
-  const [salsa, setSalsa] = useState('')
-  const [falta, setFalta] = useState(false) // tocó Agregar sin elegir salsa
-  const salsas = useRef<HTMLFieldSetElement>(null)
-  const [cambios, setCambios] = useState<string[]>([])
+  const [op, setOp] = useState(ops.length > 1 ? -1 : 0) // -1: con varios tamaños ninguno va puesto, para que lo elija el cliente
+  const e = useEleccion({ name, conSalsa: conSalsa(`${name} ${desc ?? ''}`) }, !ops[op])
   const [qty, setQty] = useState(1)
   const [ok, setOk] = useState(false)
   const tour = useRef<number[]>([])
@@ -106,7 +102,6 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
   }, [run, v])
   const tocar = (k: number | null) => { tour.current.forEach(clearTimeout); setOn(k) }
   const opcion = ops[op]
-  const sinSalsa = pideSalsa && !salsa
 
   return (
     <div className="grid h-full grid-rows-[auto_1fr] sm:block">
@@ -168,11 +163,10 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
             {!!ahorra && <p className="mt-2 text-sm font-extrabold">Ahorras {money(ahorra)} contra pedirlo por separado.</p>}
           </div>
 
-          {opcion && (
-            <div className="grid gap-4">
+          {ops.length > 0 && (
+            <div ref={e.raiz} className="grid gap-2">
               {ops.length > 1 && (
-                <fieldset>
-                  <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">Tamaño</legend>
+                <Pregunta titulo="Elige el tamaño" error="¡Falta el tamaño!" falta={!opcion} intento={e.intento}>
                   <div className="flex flex-wrap gap-2">
                     {ops.map((o, k) => (
                       <button key={o.label} type="button" aria-pressed={op === k} onClick={() => setOp(k)}
@@ -181,29 +175,13 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
                       </button>
                     ))}
                   </div>
-                </fieldset>
+                </Pregunta>
               )}
-              {pideSalsa && (
-                <fieldset ref={salsas}>
-                  <legend role={falta ? 'alert' : undefined} className={`mb-1 text-xs font-bold uppercase tracking-widest ${falta ? 'text-ember' : 'text-cocoa/60'}`}>Elige tu salsa</legend>
-                  <SalsaChips value={salsa} onPick={(x) => { setSalsa(salsa === x ? '' : x); setFalta(false) }} />
-                </fieldset>
-              )}
-              {v.cambios && (
-                <fieldset>
-                  <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-cocoa/60">¿Algún cambio?</legend>
-                  <div className="flex flex-wrap gap-1.5">
-                    {v.cambios.map((x) => (
-                      <button key={x} type="button" aria-pressed={cambios.includes(x)} onClick={() => setCambios((c) => (c.includes(x) ? c.filter((y) => y !== x) : [...c, x]))}
-                        className={`min-h-11 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS} ${cambios.includes(x) ? 'bg-cocoa text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}>
-                        {x}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
+              <Preguntas e={e} />
               {/* En celular el botón de agregar queda fijo abajo mientras recorres el producto */}
-              <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-cocoa/10 bg-white px-5 py-3 sm:static sm:border-0 sm:p-0">
+              <div className="fixed inset-x-0 bottom-0 z-10 border-t border-cocoa/10 bg-white px-5 py-3 sm:static sm:mt-2 sm:border-0 sm:p-0">
+                <AvisoFalta e={e} />
+                <div className="flex items-center gap-3">
                 <div className="flex items-center rounded-full bg-paper">
                   <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Uno menos" className={`grid size-11 place-items-center rounded-full ${PRESS} ${FOCUS}`}><Svg d={ICON.minus} /></button>
                   <span className="w-6 text-center font-black tabular-nums" aria-live="polite">{qty}</span>
@@ -212,20 +190,16 @@ function Escena({ name, pos, dir, menu, ir, cerrar }: { name: string; pos: numbe
                 <button
                   type="button"
                   onClick={() => {
-                    if (sinSalsa) {
-                      setFalta(true)
-                      salsas.current?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' })
-                      salsas.current?.querySelector('button')?.focus({ preventScroll: true })
-                      return
-                    }
-                    agregar({ name, opcion: opcion.label, price: opcion.price, salsa, conSalsa: pideSalsa, nota: v.cambios?.filter((x) => cambios.includes(x)).join(', ') }, qty)
+                    if (!e.validar()) return
+                    agregar({ ...e.producto, ...e.eleccion, opcion: opcion.label, price: opcion.price }, qty)
                     setOk(true)
                   }}
                   className={`flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-base font-extrabold uppercase text-white shadow-lg shadow-ember/30 ${PRESS} ${FOCUS} ${ok ? 'bg-cocoa' : 'bg-ember hover:bg-flame'}`}
                 >
                   <Svg d={ok ? ICON.check : ICON.plus} />
-                  {ok ? 'Agregado' : `${sinSalsa ? 'Elige salsa' : 'Agregar'} · ${money(opcion.price * qty)}`}
+                  {ok ? 'Agregado' : opcion ? `Agregar · ${money(opcion.price * qty)}` : 'Agregar'}
                 </button>
+                </div>
               </div>
               {ok && (
                 <button type="button" onClick={() => { cerrar(); abrir() }} className={`min-h-11 text-sm font-extrabold uppercase text-ember underline underline-offset-4 ${FOCUS}`}>

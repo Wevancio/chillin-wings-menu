@@ -11,7 +11,7 @@ export const SITIO = 'https://chillin-wings-menu.vercel.app/'
 export const restaurantes = () => sucursales.map((s) => ({
   '@type': 'Restaurant',
   name: 'Chillin Wings',
-  description: `Sucursal ${s.name}`,
+  description: s.name.startsWith('Sucursal') ? s.name : `Sucursal ${s.name}`,
   address: {
     '@type': 'PostalAddress',
     streetAddress: s.address.split(/, (?:\d{5} )?(?:Heroica )?Nogales/)[0],

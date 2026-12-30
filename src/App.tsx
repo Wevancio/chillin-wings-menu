@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FB, IG, comoLlegar, conTel, floating, fmtKm, fmtTel, km, local, logo, logotipo, masCercana, personas, sucursales, WHATSAPP, type Item } from '@/menu'
-import { estado, general, useAhora } from '@/horario'
+import { cerrada, estadoDe, general, useAhora } from '@/horario'
 import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, conTipo, opciones } from '@/pedido'
 import { AvisoCorto, EnlaceAviso } from '@/privacidad'
 import { useMenu, type Menu } from '@/sheet'
@@ -83,8 +83,7 @@ function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string
 }
 
 // Lo que hay que saber de una bebida sin tocar nada: en el restaurante el menú se lee como carta y se le pide al mesero.
-// La jarra no va: ya se ve en su botón.
-const detalle = (b: Item) => [conTipo(b.name) && 'Natural o mineral', b.desc?.replace(/jarra\s*\$\d+/i, '').trim()].filter(Boolean).join('. ')
+const detalle = (b: Item) => [conTipo(b.name) && 'Natural o mineral', b.desc].filter(Boolean).join('. ')
 
 // Botón(es) + de las listas cortas (bebidas, extras): nada si está "En sucursal"; con etiqueta si hay dos tamaños.
 // salsa: en el pedido se elige el sabor (la salsa extra). light: el segundo tamaño (la jarra) va en blanco.
@@ -201,11 +200,12 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
   const mapa = useRef<HTMLDivElement>(null)
   const [elegida, setElegida] = useState<number | null>(null) // la que tocó el cliente; si no, la más cercana
   const punto = donde(yo)
-  const cerca = punto ? masCercana(punto) : -1
+  const ahora = useAhora()
+  const activas = sucursales.filter((b) => !cerrada(b, ahora))
+  const cerca = punto ? sucursales.indexOf(activas[masCercana(punto, activas)]) : -1
   const sel = elegida ?? Math.max(cerca, 0)
   const s = sucursales[sel]
-  const ahora = useAhora()
-  const estados = sucursales.map((b) => estado(b.hours, ahora))
+  const estados = sucursales.map((b) => estadoDe(b, ahora))
 
   return (
     <Section id="sucursales" className="bg-white">
@@ -241,7 +241,10 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
                     {i === cerca && <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold uppercase text-cocoa">La más cercana</span>}
                     {punto && <span className="ml-auto text-sm font-extrabold tabular-nums text-ember">{fmtKm(km(punto, b))}</span>}
                   </div>
-                  {estados[i] && <p className="mt-2"><EstadoPill {...estados[i]} /></p>}
+                  <p className="mt-2 flex flex-wrap gap-2">
+                    {estados[i] && <EstadoPill {...estados[i]} />}
+                    {b.soloRecoger && <span className="rounded-full bg-cocoa/[0.06] px-2.5 py-1 text-xs font-extrabold">Solo para recoger</span>}
+                  </p>
                   <p className="mt-2 text-sm font-semibold text-cocoa/80">{b.address}</p>
                   <ul className="mt-2 text-sm font-medium text-cocoa/70">{b.hours.map((h) => <li key={h}>{h}</li>)}</ul>
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -275,7 +278,7 @@ function Sucursales({ ubicacion: { yo, ubicar } }: { ubicacion: UbicacionApi }) 
           <div ref={mapa} className="reveal order-first scroll-mt-20 overflow-hidden rounded-3xl shadow-lg ring-1 ring-cocoa/10 md:order-none md:sticky md:top-20">
             <iframe
               key={s.name}
-              title={`Mapa de la sucursal ${s.name}`}
+              title={`Mapa de Chillin Wings, ${s.name}`}
               // Buscar por nombre + dirección hace que Google marque la ficha del local, no solo el punto.
               src={`https://maps.google.com/maps?q=${encodeURIComponent(s.mapa ?? `Chillin Wings, ${s.address}`)}&z=16&output=embed`}
               loading="lazy"
@@ -428,8 +431,10 @@ export default function App() {
   const ubicacion = useUbicacion()
   const punto = donde(ubicacion.yo)
   // Las llamadas van a la sucursal más cercana; mientras no sepamos dónde está el cliente, a la lista de sucursales.
-  const tuya = punto ? conTel[masCercana(punto, conTel)] : undefined
-  const horario = general(useAhora())
+  const ahora = useAhora()
+  const contestan = conTel.filter((b) => !cerrada(b, ahora))
+  const tuya = punto ? contestan[masCercana(punto, contestan)] : undefined
+  const horario = general(ahora)
   const llamar = tuya ? `tel:+${tuya.tel}` : '#sucursales'
   useReveal(menu)
 

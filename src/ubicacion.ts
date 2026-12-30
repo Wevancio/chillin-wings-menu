@@ -25,7 +25,7 @@ export async function buscarDireccion(texto: string): Promise<(Punto & { lugar: 
   const q = limpiar(texto)
   if (q.length < 3) return null
   const params = new URLSearchParams({ q: `${q}, Nogales`, limit: '1', lat: '31.30', lon: '-110.945', bbox: '-111.05,31.2,-110.85,31.37' })
-  const r = await fetch(`https://photon.komoot.io/api/?${params}`)
+  const r = await fetch(`https://photon.komoot.io/api/?${params}`, { signal: AbortSignal.timeout(8000) })
   if (!r.ok) return null
   const f = (await r.json()).features?.[0]
   if (!f) return null
@@ -69,12 +69,14 @@ export function useUbicacion() {
   useEffect(() => {
     navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') ubicar() }, () => {})
   }, [ubicar])
-  // El GPS manda: es más exacto que la dirección escrita.
+  // El GPS manda para la sucursal más cercana: es más exacto que la dirección escrita. Lo que encontró se devuelve
+  // siempre, porque la entrega puede ser en otra parte.
   const porDireccion = useCallback(async (texto: string) => {
     const gps = (y: Ubicacion) => donde(y)?.de === 'gps'
     setYo((y) => (gps(y) ? y : 'buscando'))
     const hit = await buscarDireccion(texto).catch(() => null)
     setYo((y) => (gps(y) ? y : hit ? { ...hit, de: 'direccion' } : 'no-encontrada'))
+    return hit
   }, [])
   return { yo, ubicar, porDireccion }
 }

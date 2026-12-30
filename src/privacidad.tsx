@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { RESPONSABLE, logotipo } from '@/menu'
 import { FOCUS, PRESS } from '@/ui'
 
-const ACTUALIZADO = '21 de diciembre de 2026'
+const ACTUALIZADO = '30 de diciembre de 2026'
 const ENLACE = `${import.meta.env.BASE_URL}?privacidad`
 
 // Lo que aún falta que dé el dueño empieza con "[" y se ve marcado, para que nadie lo publique sin querer.
@@ -69,7 +69,7 @@ export function Privacidad() {
           <ul>
             <li>Preparar tu pedido, cobrarlo y entregarlo.</li>
             <li>Comunicarnos contigo si hay una duda con tu pedido.</li>
-            <li>Decirte cuál es tu sucursal más cercana y ayudar al repartidor a llegar.</li>
+            <li>Decirte cuál es tu sucursal más cercana, calcular a qué distancia queda tu entrega y ayudar al repartidor a llegar.</li>
             <li>Atender aclaraciones y quejas.</li>
           </ul>
           <p>Todos estos usos son necesarios para darte el servicio. No usamos tus datos para mandarte publicidad y no los vendemos. Si eso cambia, te pediremos permiso antes.</p>

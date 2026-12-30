@@ -2,8 +2,8 @@
 // También lo que se calcula de las descripciones (para cuántas personas alcanza cada paquete).
 import { expect, test, vi } from 'vitest'
 import { HORARIO_DOMICILIO, conTel, masCercana, personas, sucursales, views } from '@/menu'
-import { estado, general, semana } from '@/horario'
-import { cantidad, ahorro, conTipo, mensaje, opciones, precioDe, total, type Linea } from '@/pedido'
+import { estado, estadoDe, general, revisaHora, semana } from '@/horario'
+import { cantidad, ahorro, conNumero, conTipo, faltaMinimo, faltan, mensaje, notaDe, opciones, precioDe, total, type Linea } from '@/pedido'
 import { FALLBACK, parseCSV, toMenu } from '@/sheet'
 import { calleDe, limpiar } from '@/ubicacion'
 
@@ -39,6 +39,13 @@ test('foto de la hoja: el link de un archivo de Drive; lo demás se ignora', () 
   for (const s of ['', 'papas.jpg', 'https://drive.google.com/drive/folders/1aB', 'https://otro.com/file/d/1aB']) expect(foto(s)).toBeUndefined()
 })
 
+test('jarra de la hoja: solo con "sí" y un precio válido', () => {
+  const jarra = (si: string, precio: string) => toMenu(parseCSV(`Sección,Nombre,Precio,Jarra,Precio jarra\nSides,Papas,95,,\nBebidas,Limonada,37,${si},"${precio}"`))!.bebidas[0]
+  expect(jarra('sí', '150')).toEqual({ name: 'Limonada', price: 37, jarra: 150 })
+  expect(jarra('Si', '$1,150')).toEqual({ name: 'Limonada', price: 37, jarra: 1150 })
+  for (const [s, p] of [['no', '150'], ['', '150'], ['sí', ''], ['sí', 'pendiente'], ['sí', '0']]) expect(jarra(s, p)).toEqual({ name: 'Limonada', price: 37 })
+})
+
 test('una hoja sin columnas conocidas no reemplaza el menú', () => {
   expect(toMenu(parseCSV('a,b\n1,2'))).toBeNull()
   expect(toMenu(parseCSV(''))).toBeNull()
@@ -53,7 +60,7 @@ test('opciones: dos tamaños con su etiqueta; "En sucursal" no se puede agregar'
   // Lo que anuncia la descripción también se puede pedir a ese precio.
   expect(opciones({ name: 'Orden de papas', price: 95, desc: '½ orden $55' })).toEqual([{ label: '', price: 95 }, { label: '½ orden', price: 55 }])
   expect(opciones({ name: 'Ranch', price: 25, desc: '3 × $70' })).toEqual([{ label: '', price: 25 }, { label: '3 pzas', price: 70 }])
-  expect(opciones({ name: 'Limonada', price: 37, desc: 'Jarra $150' })).toEqual([{ label: '', price: 37 }, { label: 'Jarra', price: 150 }])
+  expect(opciones({ name: 'Limonada', price: 37, jarra: 150 })).toEqual([{ label: '', price: 37 }, { label: 'Jarra', price: 150 }])
   expect(FALLBACK.paquetes.every((p) => opciones(p).length === 1)).toBe(true)
 })
 
@@ -116,6 +123,54 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
   expect(mensaje(lineas, { direccion: 'Navojoa 615', nombre: 'Ana', hora: '', notas: '' })).not.toContain('Sucursal')
   const conGps = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '', ubicacion: { lat: 31.3, lng: -110.94 } })
   expect(conGps).toContain('Entregar en: Navojoa 615, Kennedy\nUbicación: https://www.google.com/maps/dir/?api=1&destination=31.3,-110.94\nSucursal')
+})
+
+test('un producto no se agrega sin salsa, natural o mineral, y decir si lleva cambios', () => {
+  const que = (l: Partial<Linea> & { name: string }) => faltan({ conSalsa: false, salsa: '', ...l }, FALLBACK.salsas)
+  expect(que({ name: 'Wings', conSalsa: true })).toEqual(['salsa', 'cambios'])
+  expect(que({ name: 'Wings', conSalsa: true, salsa: 'BBQ' })).toEqual(['cambios'])
+  expect(que({ name: 'Wings', conSalsa: true, salsa: 'BBQ', nota: '' })).toEqual([])
+  expect(que({ name: 'Wings', conSalsa: true, salsa: 'Ya no hay', nota: '' })).toEqual(['salsa']) // la quitaron de la hoja
+  expect(que({ name: 'Salsa extra', conSalsa: true, salsa: 'BBQ' })).toEqual([])
+  expect(que({ name: 'Limonada' })).toEqual(['tipo'])
+  expect(que({ name: 'Limonada', tipo: 'Mineral' })).toEqual([])
+  expect(que({ name: 'Cheesecake' })).toEqual([])
+  // "Así como viene" cuenta como respuesta; "otro cambio" sin escribir, no.
+  expect(notaDe([], '')).toBeUndefined()
+  expect(notaDe(['así como viene'], '')).toBe('')
+  expect(notaDe(['otro cambio'], '  ')).toBeUndefined()
+  expect(notaDe(['sin tocino', 'otro cambio'], ' bien dorado ')).toBe('sin tocino, bien dorado')
+})
+
+test('a domicilio lejos: mínimo de $250 sin contar el envío; cerca o sin saber la distancia, no se detiene', () => {
+  expect([faltaMinimo(195, 3.1), faltaMinimo(249, 5), faltaMinimo(250, 5), faltaMinimo(195, 3), faltaMinimo(195)]).toEqual([55, 1, 0, 0, 0])
+  const texto = (price: number, distancia?: number) =>
+    mensaje([{ id: '1', name: 'Paquete', opcion: '', price, qty: 1, salsa: '', conSalsa: false }], { direccion: 'X 1', nombre: 'Ana', hora: '', notas: '', distancia })
+  expect(texto(250, 4.2)).toContain('Total: $270') // los $20 se cobran siempre
+  expect(texto(250, 4.2)).toContain('Distancia: 4.2 km')
+  expect(texto(195)).toContain('Distancia: sin confirmar')
+  expect(texto(250)).not.toContain('Distancia')
+})
+
+test('la dirección lleva número de casa, o s/n', () => {
+  expect(['Navojoa 615, Granja', 'Calle Ures s/n', 'Ures sin número', 'Av. 5 de Mayo 12'].every(conNumero)).toBe(true)
+  expect(['Calle Navojoa', 'Av. 5 de Mayo, Centro'].some(conNumero)).toBe(false)
+})
+
+test('hora de entrega: dentro del horario de envíos y que no haya pasado', () => {
+  const h = (hora: string, ahora: string) => revisaHora(hora, HORARIO_DOMICILIO, new Date(`2026-12-21T${ahora}-07:00`))
+  expect(h('', '15:00')).toBeUndefined()
+  expect(h('', '23:00')).toMatch('elige para qué hora')
+  expect(h('18:00', '15:00')).toBeUndefined()
+  expect(h('14:00', '15:00')).toMatch('ya pasó')
+  expect(h('23:30', '15:00')).toMatch('no hay envíos')
+  expect(h('14:00', '23:00')).toBeUndefined() // ya cerrado: es para mañana
+})
+
+test('Coliseo Taurino cerrado hasta el 4 de enero de 2027; después vuelve solo a su horario', () => {
+  const coliseo = sucursales.find((s) => s.name === 'Coliseo Taurino')!
+  expect(estadoDe(coliseo, new Date('2027-01-03T18:00-07:00'))).toMatchObject({ abierta: false, texto: 'Cerrado · reabre el 4 de enero' })
+  expect(estadoDe(coliseo, new Date('2027-01-05T18:00-07:00'))?.abierta).toBe(true)
 })
 
 test('horario para Google: días en inglés, 24 horas y sin los días cerrados', () => {

@@ -11,6 +11,21 @@ export const stagger = (i: number) => ({ '--i': i }) as CSSProperties
 
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// La alarma de "te falta algo": cada parte marcada con data-falta se sacude y destella en rojo, el teléfono vibra y la
+// primera queda a la vista con el cursor. Se repite en cada toque. Destella 2 veces por segundo: más de 3 puede provocar
+// crisis a personas con epilepsia. Con movimiento reducido solo destella.
+export function alarma(raiz: HTMLElement | null) {
+  const huecos = [...(raiz?.querySelectorAll<HTMLElement>('[data-falta]') ?? [])]
+  huecos[0]?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' })
+  huecos[0]?.querySelector<HTMLElement>('input, select, textarea, button')?.focus({ preventScroll: true })
+  if (huecos.length) navigator.vibrate?.([150, 80, 150, 80, 250])
+  const apagado = { backgroundColor: 'rgb(215 20 26 / 0)', boxShadow: '0 0 0 0 rgb(215 20 26 / 0)' }
+  for (const h of huecos) {
+    h.animate([apagado, { backgroundColor: 'rgb(215 20 26 / 0.35)', boxShadow: '0 0 0 8px rgb(215 20 26 / 0.45)' }, apagado], { duration: 500, iterations: 3 })
+    if (!reduced()) h.animate({ translate: ['0', '-10px', '10px', '-8px', '8px', '-4px', '0'] }, { duration: 500, iterations: 2, easing: 'ease-in-out' })
+  }
+}
+
 export const PRESS = 'transition-[scale,background-color,color,box-shadow] duration-[120ms] ease-snap active:scale-[0.97] motion-reduce:active:scale-100'
 export const FOCUS = 'outline-none focus-visible:ring-4 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cocoa'
 
@@ -20,6 +35,7 @@ export const ICON = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   check: 'm5 12 5 5 9-10',
+  alerta: 'M12 3 2 20h20L12 3ZM12 10v4M12 17h.01',
   prev: 'm15 6-6 6 6 6',
   next: 'm9 6 6 6-6 6',
   replay: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4',

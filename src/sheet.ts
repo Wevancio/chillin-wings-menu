@@ -57,7 +57,7 @@ export function toMenu(rows: string[][]): Menu | null {
   const [head, ...body] = rows
   if (!head) return null
   const col = (name: string) => head.findIndex((h) => fold(h) === name)
-  const [S, N, P, D, T, V, F] = ['seccion', 'nombre', 'precio', 'descripcion', 'etiqueta', 'visible', 'foto'].map(col)
+  const [S, N, P, D, T, V, F, J, PJ] = ['seccion', 'nombre', 'precio', 'descripcion', 'etiqueta', 'visible', 'foto', 'jarra', 'precio jarra'].map(col)
   if (S < 0 || N < 0 || P < 0) return null
 
   const m: Menu = { paquetes: [], wings: [], boneless: [], salsas: [], extras: [], sides: [], postres: [], bebidas: [] }
@@ -83,7 +83,9 @@ export function toMenu(rows: string[][]): Menu | null {
     const desc = D >= 0 ? r[D]?.trim() : ''
     const tag = T >= 0 ? r[T]?.trim() : ''
     const foto = fotoDrive(r[F])
-    m[sec].push({ name, price, ...(desc && { desc }), ...(tag && { tag }), ...(foto && { foto }) })
+    // Con "sí" pero sin un precio válido no sale: no se puede cobrar.
+    const jarra = fold(r[J] ?? '') === 'si' && Number((r[PJ] ?? '').replace(/[\s,]/g, '').match(PRICE)?.[1])
+    m[sec].push({ name, price, ...(desc && { desc }), ...(tag && { tag }), ...(foto && { foto }), ...(jarra && { jarra }) })
   }
   if (!m.paquetes.length && !m.sides.length) return null
   // Sin salsas nadie podría pedir alitas (el pedido exige elegir una): se usan las guardadas.
@@ -92,11 +94,7 @@ export function toMenu(rows: string[][]): Menu | null {
 
 // La última hoja buena se guarda en el teléfono: la siguiente visita abre con esos precios sin esperar la red.
 const CACHE = 'chillin-menu-csv'
-// Pone las jarras provisionales de menu.ts en las bebidas sin descripción: en cuanto la hoja diga su precio, manda la hoja.
-const leer = (csv: string) => {
-  const m = toMenu(parseCSV(csv))
-  return m && { ...m, bebidas: m.bebidas.map((b) => ({ ...saved.bebidas.find((s) => s.name === b.name), ...b })) }
-}
+const leer = (csv: string) => toMenu(parseCSV(csv))
 const guardada = () => {
   try { return leer(localStorage.getItem(CACHE) ?? '') } catch { return null }
 }

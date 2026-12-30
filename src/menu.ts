@@ -112,7 +112,8 @@ export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views
 
 // price '' = aún sin precio: se muestra "En sucursal" y no se puede agregar al pedido.
 // foto: la que se puso en la hoja; va antes que la de FOTOS.
-export type Item = { name: string; price: number | string; desc?: string; tag?: string; foto?: string }
+// jarra: su precio, en las bebidas que también se venden así.
+export type Item = { name: string; price: number | string; desc?: string; tag?: string; foto?: string; jarra?: number }
 
 export const paquetes: Item[] = [
   { name: 'Paquete 1', price: 370, desc: '12 alitas, 6 aros, orden de papas.' },
@@ -161,6 +162,8 @@ export const salsas = [
   { name: 'BBQ', color: '#fba62a' },
   { name: 'Naranja', color: '#ffc12f' },
   { name: 'Lemon Pepper', color: '#e6d36a' },
+  // Nueva (dic 2026): va al final mientras el restaurante dice qué tan picante es; sin foto, se dibuja un vasito.
+  { name: 'Revoltijo', color: '#c98b4a' },
 ]
 
 export const extras: Item[] = [
@@ -180,7 +183,7 @@ export const sides: Item[] = [
   { name: 'Papas con queso', price: 105 },
   { name: 'Aros de cebolla', price: '90 / 180', desc: '6 o 12 piezas' },
   { name: 'Dedos de queso', price: '115 / 230', desc: '6 o 12 piezas' },
-  { name: 'Chillin Corns', price: '', desc: 'Elotitos doraditos y crujientes, perfectos para dippear en tu salsa favorita. Solo en sucursal Granja y Kennedy.', tag: 'Nuevo' },
+  { name: 'Chillin Corns', price: '', desc: 'Elotitos doraditos y crujientes, perfectos para dippear en tu salsa favorita. Solo en Sucursal Hermosillo.', tag: 'Nuevo' },
 ]
 
 export const postres: Item[] = [
@@ -188,16 +191,16 @@ export const postres: Item[] = [
   { name: 'Pastel de chocolate', price: 70 },
 ]
 
-// PROVISIONAL (dic 2026): $120 es un precio inventado mientras el restaurante da el de cada jarra. Al tenerlo, va en la
-// hoja, en la descripción de cada bebida ("Jarra $150"), y esto se borra junto con "leer" en sheet.ts.
-const jarra = 'Jarra $120'
+// PROVISIONAL (dic 2026): $120 es un precio inventado mientras el restaurante da el de cada jarra. Manda la hoja
+// (columnas "jarra" y "precio jarra"); esto solo sale si la hoja no responde.
+const jarra = 120
 export const bebidas: Item[] = [
-  { name: 'Agua', price: 22, desc: jarra },
-  { name: 'Limonada', price: 37, desc: jarra },
-  { name: 'Limonada rosa', price: 40, desc: jarra },
-  { name: 'Jamaica', price: 37, desc: jarra },
-  { name: 'Horchata', price: 37, desc: jarra },
-  { name: 'Té de la casa', price: 37, desc: jarra },
+  { name: 'Agua', price: 22, jarra },
+  { name: 'Limonada', price: 37, jarra },
+  { name: 'Limonada rosa', price: 40, jarra },
+  { name: 'Jamaica', price: 37, jarra },
+  { name: 'Horchata', price: 37, jarra },
+  { name: 'Té de la casa', price: 37, jarra },
   { name: 'Soda de bote', price: 37 },
   { name: 'Dr. Pepper', price: 42 },
   { name: 'Té Arizona', price: 42 },
@@ -207,17 +210,19 @@ export const bebidas: Item[] = [
 // Instagram ("Conoce nuestras sucursales" y "Horarios"). tel: número para Llamar a esa sucursal, con 52 al inicio.
 // mapa: qué buscar en el mapa cuando "Chillin Wings, <dirección>" no da con la sucursal.
 // hours: con la forma "Lunes a jueves: 1:00 PM a 9:00 PM" o "Lunes: cerrado"; de ahí sale "Abierto" o "Cerrado" (horario.ts).
-export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; tel?: string; mapa?: string }
+// soloRecoger: no hace envíos, así que no cuenta para los pedidos a domicilio.
+// reabre: cerrada hasta ese día (AAAA-MM-DD); al llegar la fecha vuelve sola a su horario.
+export type Sucursal = { name: string; address: string; hours: string[]; lat: number; lng: number; tel?: string; mapa?: string; soloRecoger?: boolean; reabre?: string }
 export const sucursales: Sucursal[] = [
-  { name: 'Granja y Kennedy', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, tel: '526313145324' },
+  { name: 'Sucursal Hermosillo', address: 'Navojoa 615, Granja y Kennedy, 84066 Heroica Nogales, Son.', hours: ['Lunes a domingo: 1:00 PM a 10:30 PM'], lat: 31.2987325, lng: -110.9495271, tel: '526313145324' },
   // Horario que dio el restaurante (dic 2026), en lugar del de Instagram.
-  { name: 'Granja', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a domingo: 5:00 PM a 11:00 PM'], lat: 31.3029415, lng: -110.9461399, tel: '526311629142' },
+  { name: 'Granja Foodtrucks', address: 'Cjon. Hermosillo 173, Granja, 84000 Nogales, Son.', hours: ['Lunes a domingo: 5:00 PM a 11:00 PM'], lat: 31.3029415, lng: -110.9461399, tel: '526311629142' },
   { name: '5 de Mayo', address: 'C. Elías 1730, Loc 2-B, 5 de Mayo, 84000 Heroica Nogales, Son.', hours: ['Lunes a jueves: 1:00 PM a 9:00 PM', 'Viernes a domingo: 1:00 PM a 10:00 PM'], lat: 31.3017798, lng: -110.9388299, tel: '526311588287' },
   // Sin ficha propia en Google Maps: coordenadas del Coliseo Taurino; horario y teléfono de su publicación de feb 2024.
-  { name: 'Coliseo Taurino', address: 'Calle de la Fuente 3, Col. Moderna, Heroica Nogales, Son.', hours: ['Lunes: cerrado', 'Martes a domingo: 5:00 PM a 10:30 PM'], lat: 31.3067295, lng: -110.9443587, tel: '526311728933', mapa: '31.3067295,-110.9443587' },
-  // Dentro del club de pádel: dirección y coordenadas de la ficha del club; teléfono que dio el restaurante (dic
-  // 2026). Falta su horario.
-  { name: 'Squadra Padel Club', address: 'Blvd. de los Cedros 2, Zona Industrial, 84094 Heroica Nogales, Son.', hours: [], lat: 31.2767521, lng: -110.947005, tel: '526311253116', mapa: 'SQUADRA Padel Club, Blvd. de los Cedros 2, Heroica Nogales, Son.' },
+  { name: 'Coliseo Taurino', address: 'Calle de la Fuente 3, Col. Moderna, Heroica Nogales, Son.', hours: ['Lunes: cerrado', 'Martes a domingo: 5:00 PM a 10:30 PM'], lat: 31.3067295, lng: -110.9443587, tel: '526311728933', reabre: '2027-01-04', mapa: '31.3067295,-110.9443587' },
+  // Dentro del club de pádel: dirección y coordenadas de la ficha del club; teléfono y horario que dio el restaurante
+  // (dic 2026).
+  { name: 'Squadra Padel Club', address: 'Blvd. de los Cedros 2, Zona Industrial, 84094 Heroica Nogales, Son.', hours: ['Lunes a domingo: 4:30 PM a 9:30 PM'], lat: 31.2767521, lng: -110.947005, tel: '526311253116', soloRecoger: true, mapa: 'SQUADRA Padel Club, Blvd. de los Cedros 2, Heroica Nogales, Son.' },
 ]
 // Las que reciben llamadas: para recoger y para llamar, el cliente va con la más cercana de estas.
 export const conTel = sucursales.filter((s): s is Sucursal & { tel: string } => !!s.tel)
@@ -228,9 +233,9 @@ export const IG = 'https://www.instagram.com/chillinwingsnogales/'
 export const FB = 'https://www.facebook.com/chillinwingsnogales'
 // Para el aviso de privacidad (privacidad.tsx). Lo da el dueño; lo que empieza con "[" se ve marcado como pendiente.
 export const RESPONSABLE = {
-  nombre: '[PENDIENTE: nombre o razón social]',
-  domicilio: '[PENDIENTE: domicilio]',
-  correo: '[PENDIENTE: correo]',
+  nombre: 'Xaritt Mayary Orozco Cortez',
+  domicilio: 'Navojoa 615, Local 5, Col. Granja, 84065 Heroica Nogales, Sonora',
+  correo: 'chillinwings@gmail.com',
 }
 
 // Hasta qué hora se reciben pedidos a domicilio (lo aclaró el restaurante en dic 2026); empieza cuando abre la primera sucursal.

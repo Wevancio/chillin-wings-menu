@@ -1,31 +1,30 @@
 // Pedido: carrito guardado en el teléfono. A domicilio se manda por WhatsApp al número principal, con la sucursal más
 // cercana al cliente; para recoger, el cliente llama a su sucursal más cercana y dicta lo que armó aquí.
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { HORARIO_DOMICILIO, comoLlegar, conTel, fmtKm, fmtTel, km, sucursales, WHATSAPP, type Item, type Punto, type Sucursal } from '@/menu'
-import { estado as horarioDe, useAhora } from '@/horario'
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { HORARIO_DOMICILIO, comoLlegar, conTel, fmtKm, fmtTel, km, sucursales, views, WHATSAPP, type Item, type Punto, type Sucursal } from '@/menu'
+import { cerrada, estado as horarioDe, estadoDe, revisaHora, useAhora } from '@/horario'
 import { AvisoCorto } from '@/privacidad'
 import type { Menu } from '@/sheet'
 import { calleDe, donde, type UbicacionApi } from '@/ubicacion'
-import { FOCUS, Foto, ICON, PRESS, Svg, money } from '@/ui'
+import { FOCUS, Foto, ICON, PRESS, Svg, alarma, money } from '@/ui'
 
 export type Opcion = { label: string; price: number }
 // tipo: natural o mineral, en las bebidas que se preparan con agua (conTipo).
-// nota: lo que se pide distinto ("sin tocino, ranch aparte"); no la tienen los pedidos guardados antes.
+// nota: lo que se pide distinto ("sin tocino, ranch aparte"); '' = así como viene; sin nota = no se le ha preguntado.
 export type Linea = { id: string; name: string; opcion: string; price: number; qty: number; salsa: string; conSalsa: boolean; tipo?: string; nota?: string }
 type Nueva = Omit<Linea, 'id' | 'qty'>
 
 // "90 / 180" con desc "6 o 12 piezas" → dos opciones; un número → una sola,
-// más la que anuncie la descripción: "½ orden $55", "3 × $70" o "Jarra $120".
+// más la que anuncie la descripción ("½ orden $55", "3 × $70") y la jarra.
 export function opciones(item: Item): Opcion[] {
   if (typeof item.price === 'number') {
     const media = item.desc?.match(/½\s*orden\s*\$(\d+)/i)
     const varias = item.desc?.match(/(\d+)\s*[×x]\s*\$(\d+)/i)
-    const jarra = item.desc?.match(/jarra\s*\$(\d+)/i)
     return [
       { label: '', price: item.price },
       ...(media ? [{ label: '½ orden', price: Number(media[1]) }] : []),
       ...(varias ? [{ label: `${varias[1]} pzas`, price: Number(varias[2]) }] : []),
-      ...(jarra ? [{ label: 'Jarra', price: Number(jarra[1]) }] : []),
+      ...(item.jarra ? [{ label: 'Jarra', price: item.jarra }] : []),
     ]
   }
   const precios = item.price.split('/').map((p) => Number(p.replace(/[^\d.]/g, ''))).filter((p) => p > 0)
@@ -40,6 +39,25 @@ export const conSalsa = (texto: string) => /salsa|alitas|wings|boneless|panchas/
 export const conTipo = (name: string) => /^(limonada|agua$)/i.test(name)
 const TIPOS = ['Natural', 'Mineral']
 
+// Lo que se baña en salsa se prepara al momento: hay que decir si va así como viene o con cambios. La salsa extra no.
+export const pideCambios = (l: Pick<Linea, 'name' | 'conSalsa'>) => l.conSalsa && !/^salsa/i.test(l.name)
+
+// Lo que falta indicar de un producto, en el orden en que se pregunta. Vale para agregarlo y para revisar el pedido:
+// una salsa que ya no está en la hoja cuenta como no elegida.
+export type Falta = 'tamano' | 'salsa' | 'tipo' | 'cambios'
+export const faltan = (l: Pick<Linea, 'name' | 'conSalsa' | 'salsa' | 'tipo' | 'nota'>, salsas: Menu['salsas']): Falta[] => [
+  ...(l.conSalsa && !salsas.some((x) => x.name === l.salsa) ? ['salsa' as const] : []),
+  ...(conTipo(l.name) && !TIPOS.includes(l.tipo ?? '') ? ['tipo' as const] : []),
+  ...(pideCambios(l) && l.nota === undefined ? ['cambios' as const] : []),
+]
+const ASI = 'así como viene'
+const OTRO = 'otro cambio'
+// Lo elegido en "¿Algún cambio?" como nota del pedido; undefined si no se ha contestado o falta escribir el otro cambio.
+export function notaDe(cambios: string[], otro: string): string | undefined {
+  if (!cambios.length || (cambios.includes(OTRO) && !otro.trim())) return
+  return cambios.filter((c) => c !== ASI).map((c) => (c === OTRO ? otro.trim() : c)).join(', ')
+}
+
 // Tope por producto: un pedido más grande se arregla por teléfono.
 export const MAX = 50
 export const cantidad = (n: number) => (Number.isInteger(n) ? Math.min(MAX, Math.max(0, n)) : 0)
@@ -47,6 +65,18 @@ export const cantidad = (n: number) => (Number.isInteger(n) ? Math.min(MAX, Math
 export const total = (lineas: Linea[]) => lineas.reduce((t, l) => t + l.price * l.qty, 0)
 // Envío a domicilio: $20 fijos, a cualquier dirección (dic 2026). Para recoger no se cobra.
 export const ENVIO = 20
+
+// Pedido mínimo para llevarlo lejos (lo pidió el restaurante, dic 2026); se cuenta sin el envío, que se cobra siempre.
+// LEJOS: km en línea recta desde la sucursal más cercana que hace envíos. Son unos 4 km y 7 minutos de ida por calle, y
+// adentro queda cerca del 70% de las calles de Nogales (medido en dic 2026 con OpenStreetMap).
+export const MINIMO = 250
+export const LEJOS = 3
+// Lo que le falta al pedido para llegar al mínimo; 0 si alcanza, queda cerca o no se sabe a qué distancia está.
+export const faltaMinimo = (subtotal: number, distancia?: number) =>
+  distancia !== undefined && distancia > LEJOS ? Math.max(0, MINIMO - subtotal) : 0
+
+// Una dirección sin número de casa no se encuentra. "5 de Mayo" es una calle, no un número; "s/n" sí vale.
+export const conNumero = (t: string) => /\d|\bs\/n\b|sin n[uú]mero/i.test(t.replace(/\b\d+\s+de\s/gi, ''))
 
 // Precio actual en el menú de una línea del pedido; undefined si ya no se vende o quedó "En sucursal".
 export function precioDe(menu: Menu, l: Pick<Linea, 'name' | 'opcion'>): number | undefined {
@@ -98,8 +128,8 @@ const linea = (l: Linea) => {
 
 // Mensaje de WhatsApp de un pedido a domicilio (los de recoger se piden por teléfono a la sucursal).
 // ubicacion: el GPS del cliente, para que el repartidor abra Google Maps y llegue directo.
-// sucursal: la más cercana, si se sabe; no hace falta para pedir.
-export type Datos = { direccion: string; sucursal?: string; nombre: string; hora: string; notas: string; ubicacion?: Punto }
+// sucursal: la más cercana, si se sabe; no hace falta para pedir. distancia: en km, para que el restaurante la confirme.
+export type Datos = { direccion: string; sucursal?: string; distancia?: number; nombre: string; hora: string; notas: string; ubicacion?: Punto }
 export function mensaje(lineas: Linea[], d: Datos) {
   return [
     '¡Hola, Chillin Wings! Quiero pedir a domicilio:',
@@ -111,6 +141,8 @@ export function mensaje(lineas: Linea[], d: Datos) {
     `Entregar en: ${d.direccion}`,
     ...(d.ubicacion ? [`Ubicación: ${comoLlegar(d.ubicacion)}`] : []),
     ...(d.sucursal ? [`Sucursal más cercana: ${d.sucursal}`] : []),
+    ...(d.distancia !== undefined ? [`Distancia: ${fmtKm(d.distancia)} en línea recta`]
+      : total(lineas) < MINIMO ? [`Distancia: sin confirmar (a más de ${LEJOS} km el mínimo es de ${money(MINIMO)})`] : []),
     `Nombre: ${d.nombre}`,
     `Hora: ${d.hora || 'Lo antes posible'}`,
     ...(d.notas.trim() ? [`Notas: ${d.notas.trim()}`] : []),
@@ -142,7 +174,7 @@ type Cart = {
   lineas: Linea[]
   salsas: Menu['salsas']
   agregar: (l: Nueva, qty?: number) => void
-  pedir: (l: Nueva, hecho?: () => void) => void // si falta elegir salsa, o natural o mineral, lo pregunta antes de agregar
+  pedir: (l: Nueva, hecho?: () => void) => void // si hay algo que elegir (salsa, natural o mineral, cambios), lo pregunta antes de agregar
   cambiar: (id: string, c: Partial<Pick<Linea, 'qty' | 'salsa' | 'tipo' | 'nota'>>) => void
   vaciar: () => void
   abrir: () => void
@@ -182,14 +214,12 @@ export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicac
       setAviso(`Agregaste ${n.name}${n.opcion ? ` ${n.opcion}` : ''}${n.salsa ? ` (salsa ${n.salsa})` : ''}${n.tipo ? ` ${n.tipo}` : ''}${n.nota ? `, ${n.nota}` : ''}. Llevas ${cantidad(ya + qty)} en tu pedido.`)
     },
     pedir: (nueva, hecho) => {
-      if (nueva.conSalsa || conTipo(nueva.name)) { setPide({ nueva, hecho }); elegir.current?.showModal() } else { cart.agregar(nueva); hecho?.() }
+      if (faltan(nueva, menu.salsas).length) { setPide({ nueva, hecho }); elegir.current?.showModal() } else { cart.agregar(nueva); hecho?.() }
     },
     cambiar: (id, c) => setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...c, qty: cantidad(c.qty ?? l.qty) } : l)).filter((l) => l.qty > 0)),
     vaciar: () => setLineas([]),
     abrir: () => sheet.current?.showModal(),
   }
-
-  const elegido = (c: Partial<Nueva>) => { if (pide) { cart.agregar({ ...pide.nueva, ...c }); pide.hecho?.() } elegir.current?.close() }
 
   return (
     <CartCtx.Provider value={cart}>
@@ -200,30 +230,134 @@ export function CartProvider({ menu, ubicacion, children }: { menu: Menu; ubicac
       <dialog
         ref={elegir}
         aria-labelledby="elige"
+        onClose={() => setPide(null)}
         onClick={(e) => e.target === e.currentTarget && elegir.current?.close()}
         className="product-view m-0 mt-auto w-full max-w-none rounded-t-[2rem] bg-white p-0 font-display text-cocoa shadow-2xl sm:m-auto sm:max-w-md sm:rounded-[2rem]"
       >
-        <div className="p-5 pb-8">
-          <div className="mb-4 flex items-start gap-3">
-            <div className="flex-1">
-              <h2 id="elige" className="text-2xl font-black uppercase leading-tight">{pide && !pide.nueva.conSalsa ? '¿Natural o mineral?' : 'Elige tu salsa'}</h2>
-              {pide && <p className="mt-1 text-sm font-semibold text-cocoa/70">{pide.nueva.name}{pide.nueva.opcion && ` ${pide.nueva.opcion}`} · {money(pide.nueva.price)}</p>}
-            </div>
-            <button type="button" onClick={() => elegir.current?.close()} aria-label="Cerrar sin agregar" className={`grid size-11 shrink-0 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
-              <Svg d={ICON.close} className="size-5" />
-            </button>
-          </div>
-          {pide && !pide.nueva.conSalsa
-            ? <div className="grid grid-cols-2 gap-2">{TIPOS.map((tipo) => <button key={tipo} type="button" onClick={() => elegido({ tipo })} className={`min-h-14 rounded-full bg-paper text-base font-extrabold uppercase hover:bg-cocoa/[0.06] ${PRESS} ${FOCUS}`}>{tipo}</button>)}</div>
-            : <SalsaChips onPick={(salsa) => elegido({ salsa })} />}
-        </div>
+        {pide && <Completar nueva={pide.nueva} hecho={pide.hecho} cerrar={() => elegir.current?.close()} />}
       </dialog>
     </CartCtx.Provider>
   )
 }
 
-// Las salsas de más a menos picante. value: la elegida; sin value, tocar una es la acción (ventana "Elige tu salsa").
-export function SalsaChips({ value, onPick }: { value?: string; onPick: (salsa: string) => void }) {
+// Una pregunta del producto: círculo vacío, palomita al contestarla y, si se intentó agregar sin ella, en rojo con lo que
+// falta. data-falta es lo que busca la alarma.
+export function Pregunta({ titulo, error, falta, intento, children }: { titulo: string; error: string; falta: boolean; intento: boolean; children: ReactNode }) {
+  const id = useId()
+  const mal = falta && intento
+  return (
+    <div role="group" aria-labelledby={id} data-falta={falta || undefined} className={`-mx-3 rounded-2xl p-3 ring-2 ring-inset ${mal ? 'bg-ember/[0.07] ring-ember' : 'ring-transparent'}`}>
+      <p id={id} className={`mb-2 flex items-center gap-2 text-sm font-extrabold uppercase ${mal ? 'text-ember' : ''}`}>
+        <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full ${mal ? 'bg-ember text-white' : falta ? 'ring-2 ring-inset ring-cocoa/25' : 'bg-[#15803d] text-white'}`}>
+          {(mal || !falta) && <Svg d={mal ? ICON.alerta : ICON.check} className="size-3.5" />}
+        </span>
+        {mal ? error : titulo}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+const CHIP = `min-h-11 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS}`
+const chip = (puesto: boolean) => `${CHIP} ${puesto ? 'bg-cocoa text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`
+
+// Lo que el cliente va eligiendo de un producto antes de agregarlo. validar suena la alarma si falta algo y dice si ya se
+// puede agregar. raiz: donde están las preguntas. sinTamano: hay varios tamaños y no ha elegido.
+export function useEleccion(producto: Pick<Linea, 'name' | 'conSalsa'>, sinTamano = false) {
+  const { salsas } = useCart()
+  const [salsa, setSalsa] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [cambios, setCambios] = useState<string[]>([])
+  const [otro, setOtro] = useState('')
+  const [intento, setIntento] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  const eleccion = { salsa, tipo: tipo || undefined, nota: notaDe(cambios, otro) }
+  const falta: Falta[] = [...(sinTamano ? ['tamano' as const] : []), ...faltan({ ...producto, ...eleccion }, salsas)]
+  const validar = () => {
+    setIntento(falta.length > 0)
+    if (falta.length) alarma(raiz.current)
+    return !falta.length
+  }
+  return { producto, eleccion, falta, intento, raiz, validar, salsa, setSalsa, tipo, setTipo, cambios, setCambios, otro, setOtro }
+}
+type Eleccion = ReturnType<typeof useEleccion>
+
+export function Preguntas({ e }: { e: Eleccion }) {
+  const { name } = e.producto
+  // "Así como viene" y los cambios se excluyen; los cambios se pueden juntar.
+  const alternar = (x: string) => e.setCambios((c) => (c.includes(x) ? c.filter((y) => y !== x) : x === ASI ? [ASI] : [...c.filter((y) => y !== ASI), x]))
+  const conOtro = e.cambios.includes(OTRO)
+  return (
+    <>
+      {e.producto.conSalsa && (
+        <Pregunta titulo="Elige tu salsa" error="¡Falta tu salsa!" falta={e.falta.includes('salsa')} intento={e.intento}>
+          <SalsaChips value={e.salsa} onPick={e.setSalsa} />
+        </Pregunta>
+      )}
+      {conTipo(name) && (
+        <Pregunta titulo="¿Natural o mineral?" error="¡Falta elegir natural o mineral!" falta={e.falta.includes('tipo')} intento={e.intento}>
+          <div className="grid grid-cols-2 gap-2">
+            {TIPOS.map((x) => <button key={x} type="button" aria-pressed={e.tipo === x} onClick={() => e.setTipo(x)} className={`${chip(e.tipo === x)} min-h-14 text-base`}>{x}</button>)}
+          </div>
+        </Pregunta>
+      )}
+      {pideCambios(e.producto) && (
+        <Pregunta titulo="¿Le cambiamos algo?" error={conOtro ? '¡Falta escribir tu cambio!' : '¡Falta decir si lleva cambios!'} falta={e.falta.includes('cambios')} intento={e.intento}>
+          <div className="flex flex-wrap gap-1.5">
+            {[ASI, ...(views[name]?.cambios ?? []), OTRO].map((x) => (
+              <button key={x} type="button" aria-pressed={e.cambios.includes(x)} onClick={() => alternar(x)} className={chip(e.cambios.includes(x))}>{x}</button>
+            ))}
+          </div>
+          {conOtro && (
+            <input value={e.otro} onChange={(ev) => e.setOtro(ev.target.value)} maxLength={80} aria-label="¿Qué cambio quieres?" className={`${CAMPO} mt-2`} placeholder="Ej. sin apio, mitad BBQ y mitad mango" />
+          )}
+        </Pregunta>
+      )}
+    </>
+  )
+}
+
+const FALTA: Record<Falta, string> = { tamano: 'elegir el tamaño', salsa: 'elegir tu salsa', tipo: 'elegir natural o mineral', cambios: 'decir si lleva cambios' }
+const LISTA = new Intl.ListFormat('es', { type: 'conjunction' })
+// Junto al botón de agregar, por si lo que falta quedó arriba y no se ve.
+export function AvisoFalta({ e }: { e: Eleccion }) {
+  const mal = e.intento && e.falta.length > 0
+  return (
+    <p role="alert" className={mal ? 'mb-2 flex items-center justify-center gap-2 text-center text-sm font-extrabold text-ember' : 'sr-only'}>
+      {mal && <><Svg d={ICON.alerta} className="size-5 shrink-0" />Te falta {LISTA.format(e.falta.map((f) => FALTA[f]))}.</>}
+    </p>
+  )
+}
+
+// La ventana que completa un producto agregado desde la lista: no entra al pedido hasta contestar todo.
+function Completar({ nueva, hecho, cerrar }: { nueva: Nueva; hecho?: () => void; cerrar: () => void }) {
+  const { agregar } = useCart()
+  const e = useEleccion(nueva)
+  return (
+    <div className="flex max-h-[85dvh] flex-col">
+      <header className="flex items-start gap-3 p-5 pb-3">
+        <div className="flex-1">
+          <h2 id="elige" className="text-2xl font-black uppercase leading-tight">{nueva.name}{nueva.opcion && ` ${nueva.opcion}`}</h2>
+          <p className="mt-1 text-sm font-semibold text-cocoa/70">Dinos cómo lo quieres</p>
+        </div>
+        <button type="button" onClick={cerrar} aria-label="Cerrar sin agregar" className={`grid size-11 shrink-0 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
+          <Svg d={ICON.close} className="size-5" />
+        </button>
+      </header>
+      <div ref={e.raiz} className="grid flex-1 gap-2 overflow-y-auto px-5 pb-4 pt-1"><Preguntas e={e} /></div>
+      <footer className="border-t border-cocoa/10 px-5 pb-6 pt-3">
+        <AvisoFalta e={e} />
+        <button type="button" onClick={() => { if (e.validar()) { agregar({ ...nueva, ...e.eleccion }); hecho?.(); cerrar() } }} className={`${BOTON} bg-ember hover:bg-flame`}>
+          <Svg d={ICON.plus} />
+          Agregar · {money(nueva.price)}
+        </button>
+      </footer>
+    </div>
+  )
+}
+
+// Las salsas de más a menos picante. value: la elegida ('' = ninguna).
+function SalsaChips({ value, onPick }: { value: string; onPick: (salsa: string) => void }) {
   const { salsas } = useCart()
   return (
     <>
@@ -231,7 +365,7 @@ export function SalsaChips({ value, onPick }: { value?: string; onPick: (salsa: 
       <div className="flex flex-wrap gap-1.5">
         {/* El color va en un punto: el texto queda legible sobre cualquier salsa */}
         {salsas.map((x) => (
-          <button key={x.name} type="button" aria-pressed={value === undefined ? undefined : value === x.name} onClick={() => onPick(x.name)}
+          <button key={x.name} type="button" aria-pressed={value === x.name} onClick={() => onPick(x.name)}
             className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-extrabold uppercase ${PRESS} ${FOCUS} ${value === x.name ? 'bg-cocoa text-white' : 'bg-paper hover:bg-cocoa/[0.06]'}`}>
             <span aria-hidden="true" className="size-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: x.color }} />
             {x.name}
@@ -346,30 +480,52 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
   const [hora, setHora] = useState('')
   const [notas, setNotas] = useState('')
   const [intento, setIntento] = useState(false) // ya tocó enviar con algo pendiente: ahora sí se le dice qué falta
-  const sinSalsa = lineas.filter((l) => l.conSalsa && !l.salsa).length
-  const sinTipo = lineas.filter((l) => conTipo(l.name) && !l.tipo).length // pedidos guardados antes de esta opción
-  const sinElegir = sinSalsa + sinTipo
+  const [destino, setDestino] = useState<{ t: string; punto: (Punto & { lugar: string }) | null } | null>(null) // dónde quedó en el mapa la dirección t
+  const [aqui, setAqui] = useState('') // la dirección en la que el cliente dijo estar parado
+  const ultima = useRef('')
+  // Al agregar ya se pregunta todo: esto solo pasa con pedidos guardados antes, o si la hoja quitó el producto o la salsa.
+  const agotado = (l: Linea) => precioDe(menu, l) === undefined
+  const incompletas = lineas.filter((l) => agotado(l) || faltan(l, salsas).length).length
   const close = () => ref.current?.close()
   const irMenu = () => { close(); verPaquetes() }
 
   const domicilio = modo === 'domicilio'
   const envio = paso === 2 && domicilio ? ENVIO : 0 // en el paso 1 aún no se elige cómo, así que ahí va el subtotal
-  const p = donde(yo)
-  // Para recoger se llama a la sucursal, así que solo cuentan las que tienen teléfono. De la más cercana a la más lejana.
-  const lista: Sucursal[] = domicilio ? sucursales : conTel
+  const ahora = useAhora()
+  const dir = direccion.trim()
+  const gps = donde(yo)
+  // El GPS vale como lugar de entrega solo si el cliente lo usó para la dirección y no la cambió por otra: si no, llevaría
+  // al repartidor a donde estaba el cliente al pedir. calle '' = no se halló la calle, pero el GPS sí sirve.
+  const pin = gps?.de === 'gps' && ((aqui && aqui === dir) || (calle !== null && dir.startsWith(calle))) ? gps : undefined
+  const hallada = destino?.t === dir ? destino.punto : null
+  const entrega = pin ?? (hallada && { ...hallada, de: 'direccion' as const })
+  const p = domicilio ? entrega ?? gps : gps
+  // Para recoger se llama a la sucursal, así que solo cuentan las que tienen teléfono; a domicilio, las que hacen envíos.
+  // De la más cercana a la más lejana.
+  const lista: Sucursal[] = (domicilio ? sucursales.filter((b) => !b.soloRecoger) : conTel).filter((b) => !cerrada(b, ahora))
   const orden = p ? [...lista].sort((a, b) => km(p, a) - km(p, b)) : lista
   const s = lista.find((b) => b.name === elegida) ?? (p ? orden[0] : undefined)
 
-  // La dirección escrita se busca en el mapa al terminar de escribirla, y solo si no hay GPS (es más exacto).
+  // La distancia de la entrega decide si hay pedido mínimo. Si el mapa no halla la dirección no se detiene el pedido: el
+  // mensaje avisa que la distancia está sin confirmar.
+  const distancia = domicilio && entrega ? Math.min(...lista.map((b) => km(entrega, b))) : undefined
+  const pesos = faltaMinimo(total(lineas), distancia)
+  const midiendo = domicilio && total(lineas) < MINIMO && !pin && destino?.t !== dir
+
+  // La dirección escrita se busca en el mapa al terminar de escribirla, y solo si el GPS no la da ya (es más exacto).
   const buscar = () => {
-    const t = direccion.trim()
-    if (t.length < 4 || t === buscada || p?.de === 'gps') return
-    setBuscada(t)
-    porDireccion(t)
+    if (dir.length < 4 || dir === buscada || (domicilio ? pin : gps?.de === 'gps')) return
+    setBuscada(dir)
+    ultima.current = dir
+    porDireccion(dir).then((punto) => { if (ultima.current === dir) setDestino({ t: dir, punto }) })
   }
+  // Al llegar a este paso, o al cambiar a domicilio, la dirección guardada también se busca.
+  const alLlegar = useRef(buscar)
+  useEffect(() => { alLlegar.current = buscar })
+  useEffect(() => { if (paso === 2) alLlegar.current() }, [paso, domicilio])
   // A domicilio, "Usar mi ubicación" también escribe la calle donde estás; el número y la colonia los pone el cliente.
   const llenar = async () => {
-    const punto = p?.de === 'gps' ? p : await ubicar()
+    const punto = gps?.de === 'gps' ? gps : await ubicar()
     if (!punto) return
     const c = await calleDe(punto).catch(() => '')
     // Con la dirección guardada y sin calle que comparar no se sabe si está en su casa: null = sin link del mapa.
@@ -388,27 +544,30 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
     : 'Con tu ubicación o tu dirección te decimos cuál es tu sucursal más cercana.'
   // Lo primero que falta: el campo (su name) y cómo se le dice. A domicilio la sucursal no hace falta: todo llega al
   // mismo WhatsApp.
+  const horaMal = domicilio ? revisaHora(hora, HORARIO_DOMICILIO, ahora) : undefined
   const falta =
-    domicilio && !direccion.trim() ? ['direccion', 'Escribe la dirección de entrega.']
-    : domicilio && direccion.trim() === calle ? ['direccion', 'Agrega tu número de casa y colonia.']
-    : domicilio && !nombre.trim() ? ['nombre', 'Escribe tu nombre para enviar el pedido.']
+    incompletas ? ['pedido', 'Falta completar un producto de tu pedido.']
+    : domicilio && !dir ? ['direccion', 'Escribe la dirección de entrega.']
+    : domicilio && (dir === calle || dir.length < 4 || !conNumero(dir)) ? ['direccion', 'Agrega tu número de casa y colonia (o s/n si no tiene).']
+    : midiendo ? ['direccion', 'Estamos viendo a qué distancia queda tu dirección. Intenta en unos segundos.']
+    : pesos ? ['minimo', `Te faltan ${money(pesos)} para el pedido mínimo a tu dirección.`]
+    : domicilio && !/\p{L}{2}/u.test(nombre) ? ['nombre', 'Escribe tu nombre para enviar el pedido.']
+    : horaMal ? ['hora', horaMal]
     : !domicilio && !s ? ['sucursal', yo === 'buscando' ? 'Buscando tu sucursal más cercana…' : 'Elige la sucursal donde recoges.']
     : null
   // A domicilio cuenta el horario de envíos; para recoger, el de la sucursal que contesta el teléfono.
-  const ahora = useAhora()
-  const horario = domicilio ? horarioDe(HORARIO_DOMICILIO, ahora) : s && horarioDe(s.hours, ahora)
-  const irA = (selector: string) => ref.current?.querySelector<HTMLElement>(selector)?.focus()
-  // El link del mapa solo va si el cliente usó su ubicación para la dirección y no la cambió por otra: si no,
-  // llevaría al repartidor a donde estaba el cliente al pedir. calle '' = no se halló la calle, pero el GPS sí sirve.
-  const pin = p?.de === 'gps' && calle !== null && direccion.trim().startsWith(calle) ? p : undefined
+  const horario = domicilio ? horarioDe(HORARIO_DOMICILIO, ahora) : s && estadoDe(s, ahora)
+  // Para la alarma: el campo que falta lleva data-falta y, después del primer intento, se queda en rojo.
+  const hueco = (campo: string) => (falta?.[0] === campo ? { 'data-falta': true } : {})
+  const rojo = (campo: string) => (intento && falta?.[0] === campo ? 'ring-2 ring-ember' : '')
   const href = falta ? ''
-    : domicilio ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje(lineas, { direccion: direccion.trim(), sucursal: s?.name, nombre: nombre.trim(), hora, notas, ubicacion: pin }))}`
+    : domicilio ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje(lineas, { direccion: dir, sucursal: s?.name, distancia, nombre: nombre.trim(), hora, notas, ubicacion: pin }))}`
     : `tel:+${s?.tel}`
 
   const enviado = () => {
     setIntento(false)
     setPaso('enviado')
-    if (domicilio) localStorage.setItem(CLIENTE, JSON.stringify({ nombre: nombre.trim(), direccion: direccion.trim() }))
+    if (domicilio) localStorage.setItem(CLIENTE, JSON.stringify({ nombre: nombre.trim(), direccion: dir }))
   }
   const boton = `${BOTON} ${domicilio ? 'bg-[#15803d] hover:bg-[#166534]' : 'bg-ember hover:bg-flame'}`
   const accion = domicilio ? 'Enviar por WhatsApp' : (
@@ -484,28 +643,37 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
                     <p className="font-extrabold uppercase leading-tight">{l.name}{l.opcion && <span className="block text-sm text-cocoa/60">{l.opcion}</span>}</p>
                     <span className="font-black tabular-nums text-ember">{money(l.price * l.qty)}</span>
                   </div>
+                  {agotado(l) && (
+                    <div data-falta className="mt-3 flex items-center gap-2 rounded-2xl p-3 text-sm font-bold text-ember ring-2 ring-inset ring-ember/60">
+                      <span className="flex-1">Ya no está en el menú. Quítalo para continuar.</span>
+                      <button type="button" onClick={() => cambiar(l.id, { qty: 0 })} className={`min-h-11 rounded-full bg-ember px-4 font-extrabold uppercase text-white ${PRESS} ${FOCUS}`}>Quitar</button>
+                    </div>
+                  )}
                   {l.conSalsa && (
-                    <label className="mt-3 block">
-                      <span className={`mb-1 block text-xs font-bold uppercase ${l.salsa ? 'text-cocoa/60' : 'text-ember'}`}>{l.salsa ? 'Salsa' : 'Elige tu salsa'}</span>
-                      <select data-falta={!l.salsa || undefined} value={l.salsa} onChange={(e) => cambiar(l.id, { salsa: e.target.value })} className={`${CAMPO} ${l.salsa ? '' : 'ring-2 ring-ember/60'}`}>
+                    <label data-falta={faltan(l, salsas).includes('salsa') || undefined} className="mt-3 block rounded-2xl">
+                      <span className={`mb-1 block text-xs font-bold uppercase ${faltan(l, salsas).includes('salsa') ? 'text-ember' : 'text-cocoa/60'}`}>{faltan(l, salsas).includes('salsa') ? 'Elige tu salsa' : 'Salsa'}</span>
+                      <select value={faltan(l, salsas).includes('salsa') ? '' : l.salsa} onChange={(e) => cambiar(l.id, { salsa: e.target.value })} className={`${CAMPO} ${faltan(l, salsas).includes('salsa') ? 'ring-2 ring-ember/60' : ''}`}>
                         <option value="" disabled>Elige una salsa…</option>
                         {salsas.map((x) => <option key={x.name}>{x.name}</option>)}
                       </select>
                     </label>
                   )}
                   {conTipo(l.name) && (
-                    <label className="mt-3 block">
+                    <label data-falta={!l.tipo || undefined} className="mt-3 block rounded-2xl">
                       <span className={`mb-1 block text-xs font-bold uppercase ${l.tipo ? 'text-cocoa/60' : 'text-ember'}`}>¿Natural o mineral?</span>
-                      <select data-falta={!l.tipo || undefined} value={l.tipo ?? ''} onChange={(e) => cambiar(l.id, { tipo: e.target.value })} className={`${CAMPO} ${l.tipo ? '' : 'ring-2 ring-ember/60'}`}>
+                      <select value={l.tipo ?? ''} onChange={(e) => cambiar(l.id, { tipo: e.target.value })} className={`${CAMPO} ${l.tipo ? '' : 'ring-2 ring-ember/60'}`}>
                         <option value="" disabled>Elige una…</option>
                         {TIPOS.map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </label>
                   )}
-                  <label className="mt-3 block">
-                    <span className={ETIQUETA}>Nota (opcional)</span>
-                    <input value={l.nota ?? ''} onChange={(e) => cambiar(l.id, { nota: e.target.value })} maxLength={80} className={CAMPO} placeholder="Ej. sin tocino, ranch aparte" />
-                  </label>
+                  <div data-falta={faltan(l, salsas).includes('cambios') || undefined} className="mt-3 rounded-2xl">
+                    <label className="block">
+                      <span className={`mb-1 block text-xs font-bold uppercase ${faltan(l, salsas).includes('cambios') ? 'text-ember' : 'text-cocoa/60'}`}>{!pideCambios(l) ? 'Nota (opcional)' : l.nota === undefined ? '¿Le cambiamos algo?' : 'Cambios'}</span>
+                      <input value={l.nota ?? ''} onChange={(e) => cambiar(l.id, { nota: e.target.value })} maxLength={80} className={CAMPO} placeholder={pideCambios(l) && l.nota === '' ? 'Así como viene' : 'Ej. sin tocino, ranch aparte'} />
+                    </label>
+                    {faltan(l, salsas).includes('cambios') && <button type="button" onClick={() => cambiar(l.id, { nota: '' })} className={`${chip(false)} mt-2`}>Así como viene</button>}
+                  </div>
                   <div className="mt-3 flex items-center gap-2">
                     <button type="button" onClick={() => cambiar(l.id, { qty: l.qty - 1 })} aria-label={`Quitar uno de ${l.name}`} className={`grid size-11 place-items-center rounded-full bg-cocoa/[0.06] hover:bg-cocoa/10 ${PRESS} ${FOCUS}`}>
                       <Svg d={ICON.minus} />
@@ -548,7 +716,7 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
               <div className="grid gap-2">
                 {/* A domicilio la dirección es obligatoria; para recoger solo sirve para saber su sucursal más cercana */}
                 {(domicilio || p?.de !== 'gps') && (
-                  <label className="block">
+                  <label {...hueco('direccion')} className="block rounded-2xl">
                     <span className={ETIQUETA}>{domicilio ? 'Dirección de entrega' : '¿Por dónde estás? (opcional)'}</span>
                     <input
                       name="direccion"
@@ -559,7 +727,7 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
                       enterKeyHint="search"
                       autoComplete="street-address"
                       maxLength={120}
-                      className={CAMPO}
+                      className={`${CAMPO} ${rojo('direccion')}`}
                       placeholder={domicilio ? 'Calle, número y colonia' : 'Tu colonia o calle'}
                     />
                   </label>
@@ -573,12 +741,23 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
                   )}
                   <p aria-live="polite" className="min-w-0 flex-1 basis-48 text-xs font-semibold text-cocoa/60">{estado}</p>
                 </div>
+                {domicilio && (pesos ? (
+                  <div {...hueco('minimo')} className="rounded-2xl bg-gold/30 px-4 py-3 text-sm font-semibold">
+                    <p className="font-extrabold">Te faltan {money(pesos)} para poder llevártelo</p>
+                    <p className="mt-1">Tu dirección queda a {fmtKm(distancia!)} de la sucursal. A más de {LEJOS} km el pedido mínimo es de {money(MINIMO)}, sin contar el envío.</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" onClick={irMenu} className={`min-h-11 rounded-full bg-ember px-4 font-extrabold uppercase text-white hover:bg-flame ${PRESS} ${FOCUS}`}>Agregar algo más</button>
+                      {/* El mapa puede equivocarse con una dirección escrita; el GPS no */}
+                      {!pin && <button type="button" onClick={async () => { if (await ubicar()) setAqui(dir) }} className={`min-h-11 rounded-full bg-white px-4 text-left font-extrabold leading-tight ${PRESS} ${FOCUS}`}>¿No es esa distancia? Estoy ahí, usar mi ubicación</button>}
+                    </div>
+                  </div>
+                ) : <p className="text-xs font-semibold text-cocoa/60">A más de {LEJOS} km de la sucursal, el pedido mínimo es de {money(MINIMO)} sin contar el envío.</p>)}
               </div>
 
               <div>
-                <label className="block">
+                <label {...hueco('sucursal')} className="block rounded-2xl">
                   <span className={ETIQUETA}>{domicilio ? 'Sucursal más cercana (opcional)' : 'Sucursal donde recoges'}</span>
-                  <select name="sucursal" value={s?.name ?? ''} onChange={(e) => setElegida(e.target.value)} className={CAMPO}>
+                  <select name="sucursal" value={s?.name ?? ''} onChange={(e) => setElegida(e.target.value)} className={`${CAMPO} ${rojo('sucursal')}`}>
                     <option value="" disabled={!domicilio}>{domicilio ? 'No sé cuál es' : 'Elige una sucursal…'}</option>
                     {orden.map((b, i) => (
                       <option key={b.name} value={b.name}>{`${b.name}${p ? ` · ${fmtKm(km(p, b))}${i === 0 ? ' · la más cercana' : ''}` : ''}`}</option>
@@ -598,14 +777,14 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
 
               {domicilio && (
                 <>
-                  <label className="block">
+                  <label {...hueco('nombre')} className="block rounded-2xl">
                     <span className={ETIQUETA}>Tu nombre</span>
-                    <input name="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="given-name" maxLength={40} className={CAMPO} placeholder="¿A nombre de quién?" />
+                    <input name="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="given-name" maxLength={40} className={`${CAMPO} ${rojo('nombre')}`} placeholder="¿A nombre de quién?" />
                     <span className="mt-1 block text-xs font-semibold text-cocoa/60">Tu nombre y dirección se guardan en este teléfono para tu próximo pedido.</span>
                   </label>
-                  <label className="block">
+                  <label {...hueco('hora')} className="block rounded-2xl">
                     <span className={ETIQUETA}>¿Para qué hora?</span>
-                    <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={CAMPO} />
+                    <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={`${CAMPO} ${rojo('hora')}`} />
                     <span className="mt-1 block text-xs font-semibold text-cocoa/60">Déjala vacía si es lo antes posible.</span>
                   </label>
                   <label className="block">
@@ -633,9 +812,8 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
             </div>
             {paso === 1 ? (
               <>
-                {sinElegir > 0 && <p className="mb-2 text-center text-sm font-bold text-ember">Falta elegir {[sinSalsa && 'salsa', sinTipo && 'natural o mineral'].filter(Boolean).join(' y ')} en {sinElegir === 1 ? '1 producto' : `${sinElegir} productos`}.</p>}
-                {/* Solo pasa con pedidos guardados antes de que la salsa se eligiera al agregar */}
-                <button type="button" onClick={() => { if (sinElegir) irA('[data-falta]'); else { setIntento(false); setPaso(2); buscar() } }} className={`${BOTON} bg-ember hover:bg-flame`}>
+                {incompletas > 0 && <p className="mb-2 text-center text-sm font-bold text-ember">Falta completar {incompletas === 1 ? '1 producto' : `${incompletas} productos`}.</p>}
+                <button type="button" onClick={() => { if (incompletas) alarma(ref.current); else { setIntento(false); setPaso(2) } }} className={`${BOTON} bg-ember hover:bg-flame`}>
                   Continuar
                 </button>
               </>
@@ -643,7 +821,7 @@ function CartSheet({ ref, menu, ubicacion }: { ref: React.RefObject<HTMLDialogEl
               <>
                 <p role="alert" className={intento && falta ? 'mb-2 text-center text-sm font-bold text-ember' : 'sr-only'}>{intento && falta?.[1]}</p>
                 {falta ? (
-                  <button type="button" onClick={() => { setIntento(true); irA(`[name="${falta[0]}"]`) }} className={boton}>{accion}</button>
+                  <button type="button" onClick={() => { if (falta[0] === 'pedido') return setPaso(1); setIntento(true); buscar(); alarma(ref.current) }} className={boton}>{accion}</button>
                 ) : (
                   <a href={href} target={domicilio ? '_blank' : undefined} rel={domicilio ? 'noreferrer' : undefined} onClick={enviado} className={boton}>{accion}</a>
                 )}
