@@ -92,9 +92,9 @@ export const views: Record<string, View> = {
 // referencia. Agua, las latas, Limonada rosa, Jamaica y Horchata no tenían foto: se hicieron con Magnific
 // con el estilo de la Limonada. La del Sampler se rehízo con lo que dice su descripción (la de Instagram traía
 // elotitos y papas con queso).
-// Paquetes a 720 px de ancho, filas cuadradas de 288 px. Sin foto = "Foto pendiente".
+// Paquetes a 720 px de ancho, filas cuadradas de 288 px; las tres destacadas de Sides, a 900 y sobre blanco. Sin foto = "Foto pendiente".
 // ?v: sube el número al cambiar una foto para que el navegador no muestre la anterior.
-const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=7`
+const foto = (f: string) => `${import.meta.env.BASE_URL}img/menu/${f}.webp?v=8`
 const FOTOS: Record<string, string> = {
   'Paquete 1': foto('paquete-1'), 'Paquete 2': foto('paquete-2'), 'Paquete 3': foto('paquete-2'),
   'Paquete 4': foto('paquete-4'), 'Paquete 5': foto('paquete-4'), 'Paquete Boneless': foto('paquete-boneless'),

@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FB, IG, comoLlegar, conTel, floating, fmtKm, fmtTel, km, local, logo, logotipo, masCercana, personas, sucursales, views, WHATSAPP, type Item } from '@/menu'
+import { FB, IG, comoLlegar, conTel, floating, fmtKm, fmtTel, km, local, logo, logotipo, masCercana, personas, sucursales, WHATSAPP, type Item } from '@/menu'
 import { estado, general, useAhora } from '@/horario'
 import { AddButton, CartProvider, ENVIO, PedirButton, ahorro, conSalsa, conTipo, opciones } from '@/pedido'
 import { AvisoCorto, EnlaceAviso } from '@/privacidad'
@@ -92,18 +92,17 @@ function Agregar({ item, salsa, light }: { item: Item; salsa?: boolean; light?: 
   return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} salsa={salsa} light={light && !!o.label} />)
 }
 
-// Los que más antojan: su foto va a todo lo ancho en celular y es la más grande en computadora, con la versión grande
-// (la chica se vería borrosa).
+// Los que más antojan: su foto va a todo lo ancho en celular y es la más grande en computadora.
 const GRANDES = ['Panchas Especiales', 'Panchas Familiares', 'Sampler']
 
 // paquete: foto más grande, y a todo lo ancho en celular si es para compartir. side: del mismo ancho que la de un paquete,
 // pero cuadrada, como su recorte. children: lo que va antes de la descripción.
 function Row({ item, i, paquete, side, children }: { item: Item; i: number; paquete?: boolean; side?: boolean; children?: ReactNode }) {
-  const foto = GRANDES.includes(item.name) ? views[item.name] : undefined
-  const grande = !!foto || (!!paquete && !!personas(item.desc)?.endsWith('personas'))
+  const foto = GRANDES.includes(item.name)
+  const grande = foto || (!!paquete && !!personas(item.desc)?.endsWith('personas'))
   // Un solo botón cabe junto al texto; dos o más bajan a todo lo ancho en filas angostas.
   const uno = opciones(item).length <= 1
-  const marco = foto ? 'w-full @max-md:col-span-2 aspect-[6/5]'
+  const marco = foto ? 'w-full @max-md:col-span-2 aspect-[4/3]'
     : paquete ? `w-full @md:aspect-[4/3] ${grande ? '@max-md:col-span-2 @max-md:aspect-[3/2]' : 'row-span-2 aspect-[4/3]'}`
     : `${side ? 'w-full aspect-square' : 'size-28'} ${uno ? 'row-span-2' : ''}`
   return (
@@ -111,9 +110,7 @@ function Row({ item, i, paquete, side, children }: { item: Item; i: number; paqu
     <li id={ancla(item.name)} className="reveal @container scroll-mt-4 rounded-xl border-b border-dashed border-cocoa/15 py-5 last:border-0" style={stagger(i)}>
       <div className={`grid grid-cols-[7rem_1fr] items-start gap-x-4 gap-y-3 ${paquete || side ? 'min-[360px]:grid-cols-[9rem_1fr]' : ''} ${foto ? '@md:grid-cols-[16rem_1fr]' : paquete || side ? '@md:grid-cols-[12rem_1fr]' : ''}`}>
         <VerFoto name={item.name} className={`rounded-2xl @md:row-span-2 ${marco}`}>
-          {foto
-            ? <Foto item={item} src={foto.src} className="size-full rounded-2xl" />
-            : <Thumb item={item} className="size-full rounded-2xl" />}
+          <Thumb item={item} className="size-full rounded-2xl" />
         </VerFoto>
         <div className={`min-w-0 ${grande ? '@max-md:col-span-2' : ''}`}>
           {/* Junto a la foto no caben nombre y precio en una línea: el precio va abajo */}
