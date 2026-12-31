@@ -15,7 +15,7 @@ export type Linea = { id: string; name: string; opcion: string; price: number; q
 type Nueva = Omit<Linea, 'id' | 'qty'>
 
 // "90 / 180" con desc "6 o 12 piezas" → dos opciones; un número → una sola,
-// más la que anuncie la descripción ("½ orden $55", "3 × $70") y la jarra.
+// más la que anuncie la descripción ("½ orden $55", "3 × $70"). La jarra no se pide aquí: solo se ve su precio.
 export function opciones(item: Item): Opcion[] {
   if (typeof item.price === 'number') {
     const media = item.desc?.match(/½\s*orden\s*\$(\d+)/i)
@@ -24,7 +24,6 @@ export function opciones(item: Item): Opcion[] {
       { label: '', price: item.price },
       ...(media ? [{ label: '½ orden', price: Number(media[1]) }] : []),
       ...(varias ? [{ label: `${varias[1]} pzas`, price: Number(varias[2]) }] : []),
-      ...(item.jarra ? [{ label: 'Jarra', price: item.jarra }] : []),
     ]
   }
   const precios = item.price.split('/').map((p) => Number(p.replace(/[^\d.]/g, ''))).filter((p) => p > 0)

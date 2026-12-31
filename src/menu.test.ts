@@ -60,7 +60,7 @@ test('opciones: dos tamaños con su etiqueta; "En sucursal" no se puede agregar'
   // Lo que anuncia la descripción también se puede pedir a ese precio.
   expect(opciones({ name: 'Orden de papas', price: 95, desc: '½ orden $55' })).toEqual([{ label: '', price: 95 }, { label: '½ orden', price: 55 }])
   expect(opciones({ name: 'Ranch', price: 25, desc: '3 × $70' })).toEqual([{ label: '', price: 25 }, { label: '3 pzas', price: 70 }])
-  expect(opciones({ name: 'Limonada', price: 37, jarra: 150 })).toEqual([{ label: '', price: 37 }, { label: 'Jarra', price: 150 }])
+  expect(opciones({ name: 'Limonada', price: 37, jarra: 150 })).toEqual([{ label: '', price: 37 }]) // la jarra solo se ve en el menú
   expect(FALLBACK.paquetes.every((p) => opciones(p).length === 1)).toBe(true)
 })
 
@@ -107,17 +107,17 @@ test('el pedido guardado toma el precio actual y el mensaje suma bien', () => {
     { id: '2', name: 'Wings', opcion: '6 pzas', price: 115, qty: 1, salsa: 'BBQ', conSalsa: true },
     { id: '3', name: 'Panchas Especiales', opcion: '', price: 180, qty: 1, salsa: 'Mango', conSalsa: true, nota: ' sin tocino ' },
     { id: '4', name: 'Orden de papas', opcion: '', price: 95, qty: 1, salsa: '', conSalsa: false, nota: 'bien doradas' },
-    { id: '5', name: 'Limonada', opcion: 'Jarra', price: 120, qty: 1, salsa: '', conSalsa: false, tipo: 'Mineral', nota: 'sin hielo' },
+    { id: '5', name: 'Limonada', opcion: '', price: 37, qty: 1, salsa: '', conSalsa: false, tipo: 'Mineral', nota: 'sin hielo' },
   ]
-  expect(total(lineas)).toBe(2610)
+  expect(total(lineas)).toBe(2527)
   const texto = mensaje(lineas, { direccion: 'Navojoa 615, Kennedy', sucursal: 'Granja', nombre: 'Ana', hora: '', notas: '' })
   expect(texto).toContain('Quiero pedir a domicilio')
   expect(texto).toContain('• 2 × Paquete 3: $2,100')
   expect(texto).toContain('• 1 × Wings 6 pzas (salsa BBQ): $115')
   expect(texto).toContain('• 1 × Panchas Especiales (salsa Mango, sin tocino): $180')
   expect(texto).toContain('• 1 × Orden de papas (bien doradas): $95')
-  expect(texto).toContain('• 1 × Limonada Jarra (mineral, sin hielo): $120')
-  expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,630') // el envío se suma al total
+  expect(texto).toContain('• 1 × Limonada (mineral, sin hielo): $37')
+  expect(texto).toContain('Envío a domicilio: $20\nTotal: $2,547') // el envío se suma al total
   expect(texto).toContain('Entregar en: Navojoa 615, Kennedy\nSucursal más cercana: Granja') // sin GPS no va el link del mapa
   expect(texto).toContain('Hora: Lo antes posible')
   expect(mensaje(lineas, { direccion: 'Navojoa 615', nombre: 'Ana', hora: '', notas: '' })).not.toContain('Sucursal')

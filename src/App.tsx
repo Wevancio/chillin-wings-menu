@@ -86,7 +86,7 @@ function Acciones({ item, className = 'mt-3' }: { item: Item; className?: string
 const detalle = (b: Item) => [conTipo(b.name) && 'Natural o mineral', b.desc].filter(Boolean).join('. ')
 
 // Botón(es) + de las listas cortas (bebidas, extras): nada si está "En sucursal"; con etiqueta si hay dos tamaños.
-// salsa: en el pedido se elige el sabor (la salsa extra). light: el segundo tamaño (la jarra) va en blanco.
+// salsa: en el pedido se elige el sabor (la salsa extra). light: el segundo tamaño va en blanco.
 function Agregar({ item, salsa, light }: { item: Item; salsa?: boolean; light?: boolean }) {
   return opciones(item).map((o) => <AddButton key={o.label} name={item.name} opcion={o} compact={!o.label} salsa={salsa} light={light && !!o.label} />)
 }
@@ -639,7 +639,7 @@ export default function App() {
                 <li key={b.name} id={ancla(b.name)} style={stagger(i % 5)} className="reveal flex scroll-mt-4 rounded-xl items-center justify-between gap-2 max-[374px]:flex-wrap border-b border-dashed border-cocoa/15 py-2.5 last:border-0">
                   <span className="flex min-w-0 items-center gap-3">
                     <Thumb item={b} className="size-[4.5rem] rounded-2xl" />
-                    <span className="text-sm font-extrabold uppercase">{b.name}{detalle(b) && <span className="mt-0.5 block text-xs font-semibold normal-case text-cocoa/70">{detalle(b)}</span>}</span>
+                    <span className="text-sm font-extrabold uppercase">{b.name}{detalle(b) && <span className="mt-0.5 block text-xs font-semibold normal-case text-cocoa/70">{detalle(b)}</span>}{b.jarra && <span className="mt-0.5 block text-ember">Jarra {money(b.jarra)}</span>}</span>
                   </span>
                   <span className="ml-auto flex max-w-40 flex-wrap items-center justify-end gap-2 max-[374px]:max-w-none min-[375px]:shrink-0">
                     <Price value={b.price} />

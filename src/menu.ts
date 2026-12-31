@@ -112,7 +112,7 @@ export const fotoDe = (name: string): string | undefined => FOTOS[name] ?? views
 
 // price '' = aún sin precio: se muestra "En sucursal" y no se puede agregar al pedido.
 // foto: la que se puso en la hoja; va antes que la de FOTOS.
-// jarra: su precio, en las bebidas que también se venden así.
+// jarra: su precio, en las bebidas que también se venden así. Solo se muestra; no se agrega al pedido.
 export type Item = { name: string; price: number | string; desc?: string; tag?: string; foto?: string; jarra?: number }
 
 export const paquetes: Item[] = [
