@@ -64,7 +64,8 @@ function Heading({ kicker, title, light }: { kicker: string; title: string; ligh
   return (
     <header className="reveal reveal-side mb-8">
       <p className={`font-script text-3xl ${light ? 'text-sun' : 'text-ember'}`}>{kicker}</p>
-      <h2 className={`font-display text-5xl font-black uppercase leading-none tracking-tight sm:text-6xl ${light ? 'text-white' : 'text-cocoa'}`}>
+      {/* 12.7vw: "Sucursales" es el título más largo y a 3rem no cabe en celulares de menos de 378 px */}
+      <h2 className={`font-display text-[min(3rem,12.7vw)] font-black uppercase leading-none tracking-tight sm:text-6xl ${light ? 'text-white' : 'text-cocoa'}`}>
         {title}
       </h2>
     </header>
@@ -613,7 +614,7 @@ export default function App() {
             {extras.map((e) => (
               <li key={e.name} id={ancla(e.name)} className="flex scroll-mt-4 items-center justify-between gap-2 rounded-xl border-b border-dashed border-cocoa/15 py-3 last:border-0 max-[374px]:flex-wrap sm:flex-col sm:justify-start sm:gap-3 sm:border-0">
                 <span className="flex min-w-0 items-center gap-3 font-extrabold uppercase sm:flex-col sm:gap-2 sm:text-center"><Vasito name={e.name} /><span>{e.name}{e.desc && opciones(e).length < 2 && <span className="block text-xs font-bold text-ember">{e.desc}</span>}</span></span>
-                <span className="ml-auto flex max-w-40 shrink-0 flex-wrap items-center justify-end gap-2 max-[374px]:max-w-none sm:ml-0 sm:max-w-none sm:shrink sm:justify-center"><Price value={e.price} /><Agregar item={e} salsa={/^salsa/i.test(e.name)} light /></span>
+                <span className="ml-auto flex max-w-40 flex-wrap items-center justify-end gap-2 max-[374px]:max-w-none min-[375px]:shrink-0 sm:ml-0 sm:max-w-none sm:shrink sm:justify-center"><Price value={e.price} /><Agregar item={e} salsa={/^salsa/i.test(e.name)} light /></span>
               </li>
             ))}
           </ul>
